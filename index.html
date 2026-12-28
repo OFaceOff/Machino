@@ -1,0 +1,85 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>Machino</title>
+<meta name="claude:search" content="Machino é um jogo de controle ferroviário em 3D visto de cima, em português. O jogador vira desvios, abre sinais, segura e inverte trens numa cidade viva, com carros, pedestres, semáforos e cancelas nas passagens de nível.">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%231c2733'/%3E%3Cpath d='M9 3v26M23 3v26' stroke='%23e8ebe4' stroke-width='3'/%3E%3Cpath d='M5 9h22M5 16h22M5 23h22' stroke='%23f2b21b' stroke-width='2'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div id="app">
+  <header>
+    <div class="brand"><strong>Machino</strong><span>v1.0.1</span></div>
+    <dl class="stats">
+      <div><dt>Hora</dt><dd id="clock">16:30</dd></div>
+      <div><dt>Pontos</dt><dd id="score">0</dd></div>
+      <div><dt>Entregues</dt><dd id="done">0</dd></div>
+      <div><dt>Ocorrências</dt><dd id="inc">0/3</dd></div>
+    </dl>
+    <div class="ctrls">
+      <button id="pause" type="button" aria-pressed="false">Pausar</button>
+      <button type="button" data-speed="1" aria-pressed="true">1x</button>
+      <button type="button" data-speed="2" aria-pressed="false">2x</button>
+      <button type="button" data-speed="3" aria-pressed="false">3x</button>
+      <button id="light" type="button">Luz: auto</button>
+      <button id="gfx" type="button">3D: alto</button>
+      <button id="mute" type="button">Som: sim</button>
+      <button id="help" type="button">Ajuda</button>
+    </div>
+  </header>
+  <main>
+    <div id="stage">
+      <canvas id="map" aria-label="Mapa da cidade e da malha ferroviária"></canvas>
+      <div id="labels"></div>
+      <div id="hint" aria-live="polite"><p></p></div>
+      <div id="corner">
+        <div class="views">
+          <button id="zin" type="button" aria-label="Aproximar">+</button>
+          <button id="zout" type="button" aria-label="Afastar">−</button>
+          <button id="rot" type="button">Girar</button>
+          <button id="home" type="button">Estação</button>
+          <button id="fit" type="button">Ver tudo</button>
+        </div>
+        <canvas id="mini" width="240" height="160" aria-label="Minimapa"></canvas>
+      </div>
+    </div>
+    <aside>
+      <section id="sel">
+        <div id="selName">Nenhum trem selecionado</div>
+        <div id="selInfo">Clique num trem no mapa ou na lista.</div>
+        <div class="row">
+          <button id="route" type="button" disabled>Preparar rota</button>
+          <button id="hold" type="button" disabled>Segurar</button>
+          <button id="rev" type="button" disabled>Inverter</button>
+          <button id="follow" type="button" disabled>Seguir</button>
+          <button id="tow" type="button" disabled>Recolher (-100)</button>
+        </div>
+      </section>
+      <section id="listWrap">
+        <h2>Trens na área</h2>
+        <ul id="list"></ul>
+      </section>
+      <section id="radio">
+        <h2>Rádio</h2>
+        <ol id="log"></ol>
+      </section>
+    </aside>
+  </main>
+</div>
+<div id="overlay" hidden><div class="card" id="card" role="dialog" aria-modal="true"></div></div>
+<script src="vendor/three.min.js"></script>
+<script src="js/map.js"></script>
+<script src="js/railway.js"></script>
+<script src="js/traffic.js"></script>
+<script src="js/base3d.js"></script>
+<script src="js/city.js"></script>
+<script src="js/tracks.js"></script>
+<script src="js/vehicles.js"></script>
+<script src="js/trains3d.js"></script>
+<script src="js/camera.js"></script>
+<script src="js/interface.js"></script>
+<script src="js/main.js"></script>
+</body>
+</html>
