@@ -164,8 +164,10 @@ function updateRailView(time,selected){
     RAILVIEW.planned[id].visible=planned.has(id);
   }
   for(const k in RAILVIEW.switches)RAILVIEW.switches[k].forEach((m,i)=>m.visible=S.sw[k]===i);
+  const blink=Math.floor(time*2.6)%2;
   for(const id in RAILVIEW.signals){
-    const v=RAILVIEW.signals[id],open=!!S.sig[id];
+    const v=RAILVIEW.signals[id];
+    const open=!!(S.sig[id]||S.passing[id]);
     if(v.open===open)continue;
     v.open=open;
     v.red.material.color.set(open?"#3a1412":"#ff3b30");
@@ -173,7 +175,6 @@ function updateRailView(time,selected){
     v.halo.material.color.set(open?"#37f07f":"#ff3b30");
     v.halo.position.y=open?28:34;
   }
-  const blink=Math.floor(time*2.6)%2;
   for(const x of CROSSINGS){
     const st=S.xing[x.id],ease=st.t*st.t*(3-2*st.t);
     for(const g of RAILVIEW.gates[x.id]){

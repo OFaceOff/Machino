@@ -62,6 +62,10 @@ function carModel(type,role,variant){
     b.box(L/2+.2,3.6,0,1.2,4,w,"#f2c230");
     for(let x=-L/2+6;x<L/2-16;x+=6)b.box(x,14.4,0,3,.8,w-6,"#55585e");
     b.cyl(-6,14.4,0,2.4,2.4,"#2c2e32",8);
+  }else if(role==="flat"){
+    b.box(0,3.6,0,L,1.8,w-1,"#35373c");
+    for(const x of [-L/2+2,L/2-2])b.box(x,5.4,0,1.6,1.4,w-1,"#c98a1e");
+    for(const z of [-w/2+1,w/2-1])b.box(0,5,z,L-4,.6,1,"#55585e");
   }else{
     const colors=["#8f3b2e","#2e6485","#3f7449","#8a8d93","#a9641f","#6d4a82"];
     const c=colors[variant%colors.length];
@@ -87,16 +91,23 @@ function carModel(type,role,variant){
 function buildTrainView(tr){
   if(!GFX.trainGlass)GFX.trainGlass=litMaterial("#33475c","#ffd27a");
   const n=TYPES[tr.type].cars,group=new THREE.Group(),cars3d=[];
-  const seedNo=Number(tr.id.split(" ")[1]);
+  const seedNo=Number(tr.id.split(" ")[1]),boxes=tr.box?[]:null;
   for(let i=0;i<n;i++){
-    const role=i===0?"head":i===n-1&&tr.type!=="cg"?"tail":"mid";
-    const model=carModel(tr.type,role,tr.type==="cg"&&role!=="head"?(seedNo*7+i*5)%12:0);
+    const role=i===0?"head":boxes?"flat":i===n-1&&tr.type!=="cg"?"tail":"mid";
+    const model=carModel(tr.type,role,tr.type==="cg"&&role==="mid"?(seedNo*7+i*5)%12:0);
     const car=new THREE.Group();
     const body=new THREE.Mesh(model.body,GFX.solid);
     body.castShadow=true;
     body.receiveShadow=true;
     car.add(body);
     if(model.lit)car.add(new THREE.Mesh(model.lit,GFX.trainGlass));
+    if(role==="flat"){
+      const color=BOX_COLORS[(seedNo*3+i*5)%BOX_COLORS.length];
+      const mesh=containerMesh(color);
+      mesh.position.y=5.4;
+      car.add(mesh);
+      boxes.push({mesh,car,color});
+    }
     group.add(car);
     cars3d.push(car);
   }
@@ -112,7 +123,7 @@ function buildTrainView(tr){
   ring.visible=false;
   group.add(ring);
   GFX.scene.add(group);
-  return {group,cars:cars3d,beam,ring,head:null};
+  return {group,cars:cars3d,boxes,beam,ring,head:null};
 }
 
 function disposeTrainView(v){

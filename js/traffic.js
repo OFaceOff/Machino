@@ -3,6 +3,8 @@ const ROADS={nodes:new Map(),lanes:[],segs:[]};
 const CAR_KINDS=[{k:"car",len:19,v:62},{k:"car",len:19,v:56},{k:"car",len:19,v:68},{k:"truck",len:30,v:48},{k:"bus",len:40,v:46}];
 const CAR_COLORS=["#d8403a","#2f6fd6","#e9e9e4","#2f9d62","#e6b52c","#8c8f96","#33383f","#19a0a8","#c9732f","#7a4fb5"];
 const cars=[],turners=[],walkers=[];
+const PRIORITY={on:false,x:0,z:0,park:null};
+const nearPriority=(x,z,r)=>PRIORITY.on&&(x-PRIORITY.x)**2+(z-PRIORITY.z)**2<r*r;
 let trafficClock=0;
 
 function roadNode(x,z){
@@ -78,6 +80,7 @@ function roomOn(next,car){
 
 function mayEnter(car,lane,t){
   const node=lane.to;
+  if(nearPriority(node.x,node.z,150))return false;
   if(lightState(node,lane.dir,t)!=="g")return false;
   if(!car.next)car.next=pickNext(lane);
   const me={dx:lane.dx,dz:lane.dz,turn:turnOf(lane,car.next)};
@@ -141,7 +144,16 @@ function carTarget(car,lane,index,t){
     const room=!lead||lead.s-lead.len>x.s1+car.len+8;
     if(xingBlocked(x.c)||!room){stop=Math.min(stop,line-car.s);car.waitX=true}
   }
+  car.yield=nearPriority(car.x,car.z,135)&&!lane.xings.some(x=>car.s>x.s0-12&&car.s-car.len<x.s1+12);
+  if(car.yield)stop=Math.min(stop,6);
   return stop;
+}
+
+function dodgeOffset(car){
+  const p=PRIORITY.park,l=car.lane;
+  if(!p||l.dir!=="h"||l.dx!==p.dx||Math.abs(l.z0-p.z)>12)return 0;
+  const gap=Math.abs(car.x-p.x)-p.half-car.len/2-4;
+  return 5.5*Math.max(0,Math.min(1,1-gap/30));
 }
 
 function stepCars(dt){
@@ -156,7 +168,8 @@ function stepCars(dt){
       const move=Math.min(car.v*dt,stop);
       car.s+=move;
       if(stop<.3)car.v=0;
-      car.still=car.v<1&&!car.waitX?car.still+dt:0;
+      car.still=car.v<1&&!car.waitX&&!car.yield?car.still+dt:0;
+      car.pull=Math.max(0,Math.min(1,(car.pull||0)+(car.yield?dt*2.5:-dt*1.5)));
     }
     const front=lane.cars[0];
     if(!front)continue;
@@ -202,8 +215,11 @@ function stepCars(dt){
       car.a=Math.atan2(2*v*(c.cz-c.z0)+2*u*(c.z2-c.cz),2*v*(c.cx-c.x0)+2*u*(c.x2-c.cx));
     }else{
       const l=car.lane,d=car.s-car.len/2;
-      car.x=l.x0+l.dx*d;
-      car.z=l.z0+l.dz*d;
+      const want=dodgeOffset(car),now=car.dodge||0;
+      car.dodge=now+Math.max(-dt*30,Math.min(dt*30,want-now));
+      const side=(car.pull||0)*4.5+car.dodge;
+      car.x=l.x0+l.dx*d-l.dz*side;
+      car.z=l.z0+l.dz*d+l.dx*side;
       car.a=Math.atan2(l.dz,l.dx);
     }
   }
@@ -279,6 +295,7 @@ function countInside(){
     if(w.hop)continue;
     for(const x of w.seg.xings)if(w.s>x.s0+2&&w.s<x.s1-2)inside[x.c]=(inside[x.c]||0)+1;
   }
+  countRescue(inside);
   TRAFFIC.inside=inside;
 }
 

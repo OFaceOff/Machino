@@ -44,17 +44,18 @@ function onStreet(x,z,pad){
 
 const RESERVED=[
   [1430,955,2620,1426],[2700,200,2960,900],[2480,1496,3520,1764],[3150,2112,3510,2288],
-  [696,476,924,664],[1366,476,1624,664],[1696,1836,2024,2044],[996,1836,1294,2044],[1700,925,2020,1030]
+  [696,476,924,664],[1366,476,1624,664],[1696,1836,2024,2044],[996,1836,1294,2044],[1700,925,2020,1030],[1440,1662,1552,1766],[1802,546,1920,666]
 ];
 const reserved=(x0,z0,x1,z1)=>RESERVED.some(r=>x0<r[2]&&x1>r[0]&&z0<r[3]&&z1>r[1]);
 
-const CITY={trees:[],lamps:[],crowds:[],parkSpots:[]};
+const CITY={trees:[],lamps:[],crowds:[],parkSpots:[],houses:[]};
 
-const SIGNS=[["PADARIA PÃO QUENTE","#8c3b22"],["FARMÁCIA VIDA","#1f7a4a"],["MERCADO BOA HORA","#c0392b"],["CAFÉ DA ESTAÇÃO","#4a2f1f"],["DISCOS & CIA","#2c3e70"],["LIVRARIA TRILHOS","#5b3a78"],["LANCHONETE DO ZÉ","#d2691e"],["FLORICULTURA","#2e7d5b"],["SORVETERIA POLAR","#1f6f9a"],["BARBEARIA NAVALHA","#333a45"],["PAPELARIA SOL","#b8860b"],["AÇOUGUE CENTRAL","#99261f"],["PET SHOP AMIGO","#0f766e"],["PIZZARIA FORNALHA","#a5331d"],["BANCA DO VALE","#3d5a2a"],["HOTEL MIRANTE","#23395b"],["CENTRAL DO VALE","#1c2733"],["ESTAÇÃO JARDIM","#1c2733"],["PORTO NOVO CARGAS","#14505c"],["OFICINA DO TREM","#5a4a3a"]];
+const SIGNS=[["PADARIA PÃO QUENTE","#8c3b22"],["FARMÁCIA VIDA","#1f7a4a"],["MERCADO BOA HORA","#c0392b"],["CAFÉ DA ESTAÇÃO","#4a2f1f"],["DISCOS & CIA","#2c3e70"],["LIVRARIA TRILHOS","#5b3a78"],["LANCHONETE DO ZÉ","#d2691e"],["FLORICULTURA","#2e7d5b"],["SORVETERIA POLAR","#1f6f9a"],["BARBEARIA NAVALHA","#333a45"],["PAPELARIA SOL","#b8860b"],["AÇOUGUE CENTRAL","#99261f"],["PET SHOP AMIGO","#0f766e"],["PIZZARIA FORNALHA","#a5331d"],["BANCA DO VALE","#3d5a2a"],["HOTEL MIRANTE","#23395b"],["CENTRAL DO VALE","#1c2733"],["ESTAÇÃO JARDIM","#1c2733"],["PORTO NOVO CARGAS","#14505c"],["OFICINA DO TREM","#5a4a3a"],["BOMBEIROS","#a5261d"],["HOSPITAL DO VALE","#1d5f8a"]];
+const SIGN_HEIGHT=Math.ceil(SIGNS.length/2)*64;
 let signAtlas=null;
 
 function buildSignAtlas(){
-  signAtlas=canvasTexture(1024,640,(g)=>{
+  signAtlas=canvasTexture(1024,SIGN_HEIGHT,(g)=>{
     SIGNS.forEach(([text,bg],i)=>{
       const x=(i%2)*512,y=Math.floor(i/2)*64;
       g.fillStyle=bg;
@@ -73,7 +74,7 @@ function buildSignAtlas(){
 
 function signQuad(b,index,cx,cy,cz,w,h,nx,nz){
   const tx=nz,tz=-nx,hw=w/2;
-  const u0=(index%2)*.5,u1=u0+.5,v1=1-Math.floor(index/2)*64/640,v0=v1-64/640;
+  const u0=(index%2)*.5,u1=u0+.5,v1=1-Math.floor(index/2)*64/SIGN_HEIGHT,v0=v1-64/SIGN_HEIGHT;
   const p=(s,t)=>[cx+tx*s+nx*.6,cy+t,cz+tz*s+nz*.6];
   b.face([p(-hw,-h/2),p(hw,-h/2),p(hw,h/2),p(-hw,h/2)],"#ffffff",[[u0,v0],[u1,v0],[u1,v1],[u0,v1]]);
 }
@@ -154,14 +155,15 @@ function block(x,z,w,d,face,floors,color){
   }
 }
 
-function house(x,z,w,d){
+function house(x,z,w,d,face){
   const s=layer.solid;
   const wall=spick(["#e8dcc0","#d9b48a","#c9d3cf","#e2c6a6","#f0e6d2","#b7c4a8","#d8a48f"]);
   const hw=Math.min(w-14,44),hd=Math.min(d-22,34),h=14+(srand()<.3?12:0);
   s.box(x,0,z,hw,h,hd,wall);
   s.gable(x,h,z,hw+4,hd+5,13,spick(TILES),wall);
   windowsOn(x,z,hw,hd,1,h>14?2:1,13,{frame:"#f6f1e4",gap:14});
-  wallQuad(s,faces(x,z,hw,hd)[0],hw/4,0,6,10,"#6b4530",.8);
+  wallQuad(s,faces(x,z,hw,hd)[face<0?1:0],hw/4,0,6,10,"#6b4530",.8);
+  CITY.houses.push({x,z,w:hw,d:hd,h,face:face<0?-1:1});
   if(srand()<.5)s.box(x-hw/4,h+4,z-4,5,13,5,"#8a5b48");
   s.box(x-w/2+2,0,z,1.6,5,d-6,"#d8cfbc");
   s.box(x+w/2-2,0,z,1.6,5,d-6,"#d8cfbc");
@@ -181,7 +183,7 @@ function warehouse(x,z,w,d,h){
 function lot(x0,z0,x1,z1,face,kind){
   const w=x1-x0,d=z1-z0,x=(x0+x1)/2,z=(z0+z1)/2;
   if(w<34||d<34||reserved(x0,z0,x1,z1)||onStreet(x,z,Math.min(w,d)/2-4)||rectNearRail(x0,z0,x1,z1,26))return false;
-  if(kind==="house")house(x,z,w,d);
+  if(kind==="house")house(x,z,w,d,face);
   else if(kind==="warehouse")warehouse(x,z,w-6,d-8,sr(22,34));
   else{
     const center=Math.hypot(x-1900,(z-1200)*1.4);
@@ -453,20 +455,13 @@ function buildYard(){
   const colors=["#b0452f","#2d6f8f","#c98a1e","#4a7d46","#8a8f96","#7a3b6d"];
   for(const z of [1600,1680]){
     s.box(3230,0,z,400,3,38,"#9b9588",0,"#aaa497");
-    for(let x=3060;x<3400;x+=42){
+    for(let x=3060;x<3130;x+=42){
       if(srand()<.2)continue;
       const c=spick(colors);
       s.box(x,3,z+sr(-4,4),38,13,13,c);
       if(srand()<.35)s.box(x,16,z,38,13,13,spick(colors));
     }
   }
-  for(const z of [1534,1748]){
-    for(const x of [3170,3250])s.box(x,0,z,5,66,5,"#d99a20");
-    s.box(3210,66,z,86,5,6,"#d99a20");
-  }
-  for(const x of [3170,3250])s.box(x,66,1641,5,5,214,"#e0a526");
-  s.box(3210,71,1610,90,7,11,"#d99a20");
-  s.box(3210,56,1610,14,11,13,"#3d3f42");
   for(const z of [1560,1640,1720]){
     s.box(3452,0,z,7,9,20,"#c23b30");
     s.box(3452,9,z,8,3,22,"#efe9dc");
@@ -475,6 +470,46 @@ function buildYard(){
   signQuad(layer.signs,19,2560,22,1730,70,9,0,1);
   for(let x=2680;x<2900;x+=44)s.cyl(x,0,1722,14,26,"#b8bcbc",14,"#8b9193");
   for(let x=3040;x<3470;x+=66)CITY.lamps.push([x,1752]);
+}
+
+function roofSign(b,index,cx,cy,cz,w,h){
+  const u0=(index%2)*.5,u1=u0+.5,v1=1-Math.floor(index/2)*64/SIGN_HEIGHT,v0=v1-64/SIGN_HEIGHT;
+  b.face([[cx-w/2,cy,cz+h/2],[cx+w/2,cy,cz+h/2],[cx+w/2,cy,cz-h/2],[cx-w/2,cy,cz-h/2]],"#ffffff",[[u0,v0],[u1,v0],[u1,v1],[u0,v1]]);
+}
+
+function buildServices(){
+  const s=layer.solid,paint=layer.paint;
+  const bay=(x,z,w,d)=>{
+    s.rect(x-w/2,z,x+w/2,z+d,.7,"#8b8a86");
+    paint.rect(x-w/2+2,z+1,x-w/2+3.4,z+d,.9,"#e4bb2c");
+    paint.rect(x+w/2-3.4,z+1,x+w/2-2,z+d,.9,"#e4bb2c");
+  };
+  bay(1495,1724,52,42);
+  s.box(1495,0,1696,92,34,56,"#b23a2c",0,"#8d3128");
+  s.box(1495,34,1724,94,3,3,"#e9ddc7");
+  s.box(1495,34,1668,94,3,3,"#e9ddc7");
+  for(const x of [1449,1541])s.box(x,34,1696,3,3,58,"#e9ddc7");
+  roofSign(layer.signs,20,1486,34.6,1700,66,13);
+  const fire=faces(1495,1696,92,56)[0];
+  for(const off of [-22,22]){
+    wallQuad(s,fire,off,0,34,22,"#e9e4da",.5);
+    wallQuad(s,fire,off,0,30,20,"#4b2521",.8);
+    for(let y=4;y<19;y+=4)wallQuad(s,fire,off,y,30,.8,"#7d3a32",1);
+  }
+  signQuad(layer.signs,20,1495,29,1724,64,9,0,1);
+  s.box(1530,34,1680,18,27,18,"#b23a2c",0,"#e9ddc7");
+  s.cone(1530,61,1680,14,10,"#5a2a24",4,Math.PI/4);
+
+  bay(1860,626,40,40);
+  s.box(1860,0,588,108,44,70,"#e8ecee",0,"#b9c2c8");
+  const hosp=faces(1860,588,108,70)[0];
+  windowsOn(1860,588,108,70,16,2,13,{frame:"#c9d4da",gap:16,ww:7,wh:7});
+  wallQuad(s,hosp,0,0,28,13,"#37505f",.7);
+  s.box(1860,18,629,40,2,12,"#1d5f8a");
+  signQuad(layer.signs,21,1860,39,623,58,8.5,0,1);
+  s.box(1860,44,588,26,1,26,"#ffffff");
+  s.box(1860,45,588,20,.6,6,"#d8322a");
+  s.box(1860,45,588,6,.6,20,"#d8322a");
 }
 
 function buildParks(){
@@ -644,6 +679,7 @@ function buildCity(){
   buildGrounds();
   buildYard();
   buildParks();
+  buildServices();
   buildStreetFurniture();
   fillCells();
   buildPort(group);

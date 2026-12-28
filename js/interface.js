@@ -1,13 +1,13 @@
 "use strict";
 const $=id=>document.getElementById(id);
-const UI={paused:true,speed:1,muted:false,selected:null,attract:true,audio:null,light:0,quality:1,pops:[],smoke:[],rows:new Map(),marks:null,mini:null};
+const UI={paused:true,speed:1,muted:false,selected:null,attract:true,audio:null,light:0,quality:1,pops:[],smoke:[],rows:new Map(),marks:null,mini:null,note:null,alert:null};
 const LIGHT_NAMES=["Luz: auto","Luz: dia","Luz: noite"];
 
 function setText(node,text){if(node.textContent!==text)node.textContent=text}
 
 function beep(kind){
   if(UI.muted||!UI.audio)return;
-  const notes={switch:[[180,0,.05,"square"]],open:[[520,0,.08],[780,.08,.1]],close:[[520,0,.08],[360,.08,.1]],deny:[[140,0,.18,"sawtooth"]],call:[[660,0,.12],[880,.14,.16]],good:[[523,0,.09],[659,.09,.09],[784,.18,.18]],crash:[[90,0,.6,"sawtooth"],[60,.1,.7,"square"]],bell:[[1180,0,.16,"triangle",.035],[1560,0,.1,"sine",.02]]}[kind];
+  const notes={switch:[[180,0,.05,"square"]],open:[[520,0,.08],[780,.08,.1]],close:[[520,0,.08],[360,.08,.1]],deny:[[140,0,.18,"sawtooth"]],call:[[660,0,.12],[880,.14,.16]],good:[[523,0,.09],[659,.09,.09],[784,.18,.18]],crash:[[90,0,.6,"sawtooth"],[60,.1,.7,"square"]],bell:[[1180,0,.16,"triangle",.035],[1560,0,.1,"sine",.02]],siren:[[740,0,.24,"triangle",.045],[560,.26,.24,"triangle",.045]]}[kind];
   for(const [f,at,dur,type,vol] of notes){
     const o=UI.audio.createOscillator(),g=UI.audio.createGain(),t=UI.audio.currentTime+at;
     o.type=type||"sine";
@@ -54,6 +54,7 @@ Object.assign(HOOKS,{
   beep,
   pop(x,z,text,good){floating(x,z,"pop "+(good?"good":"bad"),text,1.9)},
   flash(x,z){floating(x,z,"flash","",1)},
+  note(text){UI.note={text,until:performance.now()+5000};updatePanel()},
   crash:puff
 });
 
@@ -91,8 +92,38 @@ function buildMarks(){
   }
   list.push({el:mark("place","Central do Vale"),x:2030,y:64,z:1200,place:true});
   list.push({el:mark("place","Estação Jardim"),x:2820,y:66,z:590,place:true});
-  list.push({el:mark("place minor","Pátio de cargas"),x:3230,y:90,z:1650,place:true});
+  list.push({el:mark("place minor","Pátio de cargas"),x:3230,y:96,z:1650,place:true});
+  list.push({el:mark("place minor","Bombeiros"),x:1495,y:62,z:1690,place:true});
+  list.push({el:mark("place minor","Hospital"),x:1860,y:62,z:580,place:true});
+  UI.alert=mark("alert","",lookAtRescue);
+  UI.alert.style.display="none";
   UI.marks=list;
+}
+
+function lookAtRescue(){
+  const run=RESCUE.run;
+  if(!run)return;
+  const t=run.phase==="go"||run.phase==="back"?run.unit:run.site;
+  CAM.x=t.x;
+  CAM.z=t.z;
+  CAM.dist=Math.min(CAM.dist,720);
+  CAM.follow=false;
+  applyCamera();
+}
+
+function updateAlert(){
+  const run=RESCUE.run,text=rescueText();
+  $("alert").hidden=!run;
+  if(run){
+    setText($("alert"),text+" · ver");
+    $("alert").className=run.kind;
+  }
+  const on=!!run&&run.phase!=="back";
+  if(on){
+    setText(UI.alert,run.kind==="fire"?"Fogo!":"Socorro!");
+    UI.alert.classList.toggle("ambulance",run.kind!=="fire");
+    placeElement(UI.alert,run.site.x,run.site.h+52,run.site.z);
+  }else UI.alert.style.display="none";
 }
 
 function placeElement(el,x,y,z){
@@ -108,7 +139,7 @@ function updateLabels(dt){
   $("labels").classList.toggle("far",CAM.dist>2500);
   for(const m of UI.marks){
     if(m.sig){
-      const open=!!S.sig[m.sig];
+      const open=!!(S.sig[m.sig]||S.passing[m.sig]);
       if(m.open!==open){m.open=open;m.el.classList.toggle("open",open)}
     }else if(m.portal){
       const t=S.trains.find(o=>o.outside&&o.from===m.portal);
@@ -118,6 +149,7 @@ function updateLabels(dt){
     }
     placeElement(m.el,m.x,m.y,m.z);
   }
+  updateAlert();
   for(const [tr,tag] of trainTags)if(!S.trains.includes(tr)){tag.el.remove();trainTags.delete(tr)}
   for(const tr of S.trains){
     let tag=trainTags.get(tr);
@@ -131,7 +163,7 @@ function updateLabels(dt){
     setText(tag.b,tr.id+" → "+PORTALS[tr.to].short+(job?(job.k==="terminal"?" · pátio":job.st==="central"?" · Central":" · Jardim"):""));
     tag.el.classList.toggle("selected",UI.selected===tr.id);
     tag.el.classList.toggle("late",tr.left<0);
-    tag.u.style.width=tr.dwell>0?Math.min(100,tr.dwell/TYPES[tr.type].need*100)+"%":"0";
+    tag.u.style.width=tr.dwell>0&&tr.v<1?Math.min(100,tr.dwell/needOf(tr,job)*100)+"%":"0";
     placeElement(tag.el,head.x,58,head.z);
   }
   UI.pops=UI.pops.filter(p=>{
@@ -199,6 +231,16 @@ function drawMinimap(){
     ctx.fill();
     ctx.stroke();
   }
+  const run=RESCUE.run;
+  if(run){
+    const fire=run.kind==="fire",beat=Math.floor(performance.now()/300)%2;
+    ctx.fillStyle=fire?"#ff7a1a":"#6fb8ff";
+    ctx.beginPath();
+    ctx.arc(run.site.x*k,run.site.z*k,beat?5:3.4,0,7);
+    ctx.fill();
+    ctx.fillStyle=fire?"#ff2a1a":"#ffffff";
+    ctx.fillRect(run.unit.x*k-2.5,run.unit.z*k-2.5,5,5);
+  }
   ctx.strokeStyle="#ffd23f";
   ctx.lineWidth=1.2;
   ctx.beginPath();
@@ -262,6 +304,7 @@ function updatePanel(){
     else for(const tr of S.trains){if(tr.v<20||tr.outside){advice=adviceFor(tr);if(advice)break}}
     if(!advice&&S.spawned===0)advice="Primeiro trem a caminho.";
   }
+  if(UI.note&&performance.now()<UI.note.until)advice=UI.note.text;
   setText($("hint").firstElementChild,advice);
 }
 
@@ -323,7 +366,7 @@ function showHelp(initial){
   syncButtons();
   const card=$("card");
   let assist=S.assist;
-  card.innerHTML='<h1>Machino</h1><p>Você controla o tráfego ferroviário de uma cidade inteira. Leve cada trem ao destino sem bater e, de preferência, no horário.</p><ol><li><b>Sinais:</b> clique na luz vermelha para liberar o trem. Ela volta a fechar quando ele passa. Trens que chegam esperam fora do mapa até você abrir o sinal de entrada.</li><li><b>Desvios (AMV):</b> clique no número para mudar o caminho. O traço laranja mostra para onde está virado.</li><li><b>Paradas:</b> passageiros param na Central do Vale; quem vem de Alto Verde ou vai para lá também para na Estação Jardim. Alguns cargueiros descarregam no pátio e voltam. Expressos passam direto.</li><li><b>Passagens de nível:</b> as cancelas fecham sozinhas e o trem espera até a rua ficar livre. Trem parado em cima da rua gera reclamação.</li></ol><p>Arraste para mover, use a roda para aproximar e o botão direito (ou Q e E) para girar. Atalhos: espaço pausa, 1 2 3 mudam a velocidade, Tab troca de trem, A prepara a rota, H segura, R inverte, C segue, F mostra tudo, V volta à estação.</p>'+(running?'':'<div class="row"><button type="button" id="mA">Assistido</button><button type="button" id="mO">Operador</button></div><p class="note" id="mNote"></p>')+'<button type="button" class="primary" id="go">'+(running?"Voltar ao turno":"Começar turno")+'</button>';
+  card.innerHTML='<h1>Machino</h1><p>Você controla o tráfego ferroviário de uma cidade inteira. Leve cada trem ao destino sem bater e, de preferência, no horário.</p><ol><li><b>Sinais:</b> clique na luz vermelha para liberar o trem. Ela volta a fechar quando ele passa. Se a via estiver ocupada ou reservada, ele não abre e o aviso no rodapé diz o motivo. Trens que chegam esperam fora do mapa até você abrir o sinal de entrada.</li><li><b>Desvios (AMV):</b> clique no número para escolher o caminho. O traço laranja mostra para onde está virado. Trem que chega por um desvio virado contra ele ajusta o AMV sozinho.</li><li><b>Paradas:</b> passageiros param na Central do Vale; quem vem de Alto Verde ou vai para lá também para na Estação Jardim. Alguns cargueiros levam containers: o guindaste descarrega no pátio e eles voltam. Expressos passam direto.</li><li><b>Passagens de nível:</b> as cancelas fecham sozinhas e o trem espera até a rua ficar livre. Trem parado em cima da rua gera reclamação.</li><li><b>Ocorrências:</b> de tempos em tempos há um incêndio ou um chamado de ambulância. O socorro sai sozinho; toque no aviso no alto do mapa para acompanhar.</li></ol><p>Arraste para mover, use a roda para aproximar e o botão direito (ou Q e E) para girar. Atalhos: espaço pausa, 1 2 3 mudam a velocidade, Tab troca de trem, A prepara a rota, H segura, R inverte, C segue, F mostra tudo, V volta à estação.</p>'+(running?'':'<div class="row"><button type="button" id="mA">Assistido</button><button type="button" id="mO">Operador</button></div><p class="note" id="mNote"></p>')+'<button type="button" class="primary" id="go">'+(running?"Voltar ao turno":"Começar turno")+'</button>';
   if(!running){
     const pick=v=>{
       assist=v;
@@ -349,6 +392,8 @@ function showHelp(initial){
 
 function startShift(assist){
   S=newState(assist);
+  resetRescue();
+  UI.note=null;
   UI.selected=null;
   CAM.follow=false;
   for(const p of UI.pops)p.el.remove();
@@ -360,6 +405,8 @@ function startShift(assist){
 }
 
 function endShift(){
+  resetRescue();
+  updateAlert();
   UI.paused=true;
   UI.attract=true;
   const best=record(S.score);
@@ -441,6 +488,7 @@ function bindUI(){
   $("rev").onclick=actReverse;
   $("route").onclick=actRoute;
   $("follow").onclick=actFollow;
+  $("alert").onclick=lookAtRescue;
   $("tow").onclick=actTow;
   document.querySelectorAll("[data-speed]").forEach(b=>b.onclick=()=>{UI.speed=Number(b.dataset.speed);syncButtons()});
   addEventListener("keydown",ev=>{

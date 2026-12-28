@@ -1,5 +1,5 @@
 "use strict";
-const LOOP={last:0,acc:0,panel:0,mini:0,bell:0,time:0};
+const LOOP={last:0,acc:0,panel:0,mini:0,bell:0,siren:0,time:0};
 
 function advance(dt){
   if(!UI.paused&&!S.over){
@@ -8,6 +8,7 @@ function advance(dt){
     while(LOOP.acc>=1/60&&n<9&&!S.over){
       stepTraffic(1/60);
       step(1/60);
+      stepRescue(1/60);
       LOOP.acc-=1/60;
       n++;
     }
@@ -33,12 +34,20 @@ function updateView(dt){
   applyCamera();
   updateLife(LOOP.time,moving?dt:0);
   updateTrains(UI.selected);
+  updateCrane(moving?dt:0);
+  updateRescue(LOOP.time,moving?dt:0);
   updateRailView(LOOP.time,UI.selected);
   updateLabels(moving?dt:0);
   LOOP.bell-=dt;
   if(!UI.paused&&LOOP.bell<=0&&CAM.dist<1900&&CROSSINGS.some(x=>S.xing[x.id].on&&Math.hypot(x.x-CAM.x,x.z-CAM.z)<520)){
     LOOP.bell=.6;
     beep("bell");
+  }
+  LOOP.siren-=dt;
+  const unit=RESCUE.run&&RESCUE.run.unit;
+  if(!UI.paused&&LOOP.siren<=0&&unit&&RESCUE.run.phase==="go"&&CAM.dist<1500&&Math.hypot(unit.x-CAM.x,unit.z-CAM.z)<420){
+    LOOP.siren=1.1;
+    beep("siren");
   }
   LOOP.mini-=dt;
   if(LOOP.mini<=0){LOOP.mini=.08;drawMinimap()}
@@ -64,9 +73,9 @@ function fail(text){
 function boot(data){
   if(!window.THREE)return fail("Não foi possível carregar a biblioteca 3D (vendor/three.min.js). Confira se a pasta vendor está junto do index.html.");
   try{setupGraphics($("map"))}catch(e){return fail("Este navegador não conseguiu iniciar o 3D (WebGL). Ative a aceleração de hardware ou tente outro navegador.")}
-  const saved=data&&data.v===2&&data.S;
+  const saved=data&&data.v===3&&data.S;
   S=saved||newState(true);
-  window.claude?.hot?.snapshot?.(()=>({S,v:2}));
+  window.claude?.hot?.snapshot?.(()=>({S,v:3}));
   buildCity();
   buildTracks();
   buildRouteMarks();
@@ -74,6 +83,9 @@ function boot(data){
   buildGates();
   seedTraffic(110,240);
   buildLife();
+  buildCrane();
+  buildRescue();
+  resetRescue();
   buildMarks();
   buildMinimap();
   bindUI();

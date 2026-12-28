@@ -1,12 +1,12 @@
 "use strict";
-const ACC=36,DEC=62,SHIFT=600,APPROACH=430;
+const ACC=36,DEC=62,SHIFT=600,APPROACH=430,ALIGN_RANGE=340,FACING_RANGE=520,UNLOAD_TIME=18;
 const TYPES={
   px:{name:"Passageiro",code:"PX",cars:4,vmax:90,points:100,budget:100,color:"#2f74d0",need:6},
   ex:{name:"Expresso",code:"EX",cars:4,vmax:125,points:150,budget:70,color:"#c93a30",need:0},
   cg:{name:"Carga",code:"CG",cars:7,vmax:66,points:140,budget:140,color:"#e0921f",need:8}
 };
 
-const HOOKS={radio(){},beep(){},pop(){},flash(){},crash(){}};
+const HOOKS={radio(){},beep(){},pop(){},flash(){},crash(){},note(){}};
 let S=null;
 const TRAFFIC={inside:{}};
 
@@ -20,7 +20,7 @@ function newState(assist){
   const sw={},xing={};
   for(const k in N)if(N[k].sw)sw[k]=0;
   for(const x of CROSSINGS)xing[x.id]={t:0,on:false,hold:0,block:0};
-  return {assist,t:0,score:0,done:0,inc:0,trains:[],sw,sig:{},resE:{},resN:{},xing,next:1,serial:101,spawned:0,over:false,log:[]};
+  return {assist,t:0,score:0,done:0,inc:0,trains:[],sw,sig:{},passing:{},resE:{},resN:{},crane:null,xing,next:1,serial:101,spawned:0,over:false,log:[]};
 }
 
 function clockText(t){
@@ -49,11 +49,11 @@ function occupies(tr,edgeId){
   const tail=tr.s-lenOf(tr);
   return tr.path.some(el=>el.e===edgeId&&el.start<=tr.s&&el.start+E[el.e].len>=tail);
 }
-const occupied=edgeId=>S.trains.some(t=>occupies(t,edgeId));
+const occupied=(edgeId,except)=>S.trains.some(t=>t!==except&&occupies(t,edgeId));
 
-function spans(node){
+function spans(node,except){
   return S.trains.some(tr=>{
-    if(tr.outside)return false;
+    if(tr.outside||tr===except)return false;
     const tail=tr.s-lenOf(tr);
     for(let i=1;i<tr.path.length;i++){
       const d=tr.path[i].start;
@@ -66,19 +66,62 @@ function spans(node){
 
 function trace(sig){
   let node=sig.node,from=sig.edge;
-  const edges=[],nodes=[];
+  const edges=[],nodes=[],flips=[];
   for(let i=0;i<40;i++){
     nodes.push(node);
-    const nx=nextEdge(node,from);
+    let nx=nextEdge(node,from);
     if(nx===null)break;
-    if(nx==="blocked")return {bad:node,edges,nodes};
+    if(nx==="blocked"){flips.push(node);nx=N[node].sw.c}
     edges.push(nx);
     const far=other(E[nx],node);
     if(SIG_AT[nx+":"+far])break;
     node=far;
     from=nx;
   }
-  return {edges,nodes};
+  return {edges,nodes,flips};
+}
+
+function facingTraffic(node,except){
+  return S.trains.some(tr=>{
+    if(tr===except||tr.crash||(tr.outside&&!S.sig[PORTALS[tr.from].sig]))return false;
+    const last=tr.path[tr.path.length-1];
+    let e=E[last.e],at=toNode(last),left=last.start+e.len-tr.s;
+    for(let k=0;k<12&&left<FACING_RANGE;k++){
+      if(at===node)return e.id===N[node].sw.c;
+      const sig=SIG_AT[e.id+":"+at];
+      if(sig&&!(k===0&&last.passed)&&!S.sig[sig.id])return false;
+      const nx=N[at].t?null:nextEdge(at,e.id);
+      if(!nx||nx==="blocked")return false;
+      e=E[nx];
+      at=other(e,at);
+      left+=e.len;
+    }
+    return false;
+  });
+}
+
+function alignAhead(tr){
+  if(tr.hold)return;
+  const last=tr.path[tr.path.length-1];
+  let e=E[last.e],node=toNode(last),left=last.start+e.len-tr.s;
+  for(let k=0;k<10&&left<ALIGN_RANGE;k++){
+    const sig=SIG_AT[e.id+":"+node];
+    if(sig&&!(k===0&&last.passed)&&!S.sig[sig.id])return;
+    if(N[node].t)return;
+    let nx=nextEdge(node,e.id);
+    if(nx==="blocked"){
+      const res=S.resN[node],common=N[node].sw.c;
+      if((res&&res.tr!==tr.id)||spans(node,tr)||occupied(common,tr)||facingTraffic(node,tr))return;
+      S.sw[node]=1-S.sw[node];
+      S.resN[node]={sig:"",tr:tr.id};
+      radio(tr.id+" ajustou o AMV "+N[node].n+" para passar.");
+      HOOKS.beep("switch");
+      nx=common;
+    }
+    e=E[nx];
+    node=other(e,node);
+    left+=e.len;
+  }
 }
 
 function release(test){
@@ -94,7 +137,30 @@ function deny(x,z,why){
 
 const isEntry=sig=>Object.values(PORTALS).some(p=>p.sig===sig.id);
 
+function openSignal(sig){
+  const r=trace(sig);
+  if(isEntry(sig))r.edges.unshift(sig.edge);
+  if(S.assist){
+    if(r.edges.some(e=>S.resE[e]))return "outra rota aberta usa esse trecho";
+    if(r.edges.some(e=>occupied(e)))return "há um trem na via à frente";
+    const busy=r.nodes.find(n=>N[n].sw&&(S.resN[n]||spans(n)))||r.flips.find(n=>facingTraffic(n));
+    if(busy)return "o AMV "+N[busy].n+" está em uso";
+    for(const e of r.edges)S.resE[e]={sig:sig.id,tr:null};
+    for(const n of r.nodes)if(!S.resN[n])S.resN[n]={sig:sig.id,tr:null};
+  }
+  const turned=[];
+  for(const n of r.flips)if(S.assist||(!spans(n)&&!facingTraffic(n))){S.sw[n]=1-S.sw[n];turned.push(N[n].n)}
+  S.sig[sig.id]=true;
+  radio("Sinal "+sig.id+" aberto"+(turned.length?" (AMV "+turned.join(" e ")+" ajustado)":"")+".");
+  HOOKS.beep("open");
+  return "";
+}
+
 function toggleSignal(sig){
+  if(S.passing[sig.id]&&!S.sig[sig.id]){
+    HOOKS.note("Sinal "+sig.id+": o trem está passando, ele fecha sozinho em seguida.");
+    return true;
+  }
   if(S.sig[sig.id]){
     S.sig[sig.id]=false;
     release(r=>r.sig===sig.id&&!r.tr);
@@ -102,21 +168,11 @@ function toggleSignal(sig){
     HOOKS.beep("close");
     return true;
   }
-  if(S.assist){
-    const r=trace(sig);
-    if(r.bad)return deny(sig.x,sig.z,"Sinal "+sig.id+" negado: AMV "+N[r.bad].n+" está virado contra a rota.");
-    if(isEntry(sig))r.edges.unshift(sig.edge);
-    if(r.edges.some(e=>S.resE[e]))return deny(sig.x,sig.z,"Sinal "+sig.id+" negado: conflita com outra rota aberta.");
-    if(r.edges.some(occupied))return deny(sig.x,sig.z,"Sinal "+sig.id+" negado: há um trem na via à frente.");
-    const busy=r.nodes.find(n=>N[n].sw&&(S.resN[n]||spans(n)));
-    if(busy)return deny(sig.x,sig.z,"Sinal "+sig.id+" negado: AMV "+N[busy].n+" em uso.");
-    for(const e of r.edges)S.resE[e]={sig:sig.id,tr:null};
-    for(const n of r.nodes)if(!S.resN[n])S.resN[n]={sig:sig.id,tr:null};
-  }
-  S.sig[sig.id]=true;
-  radio("Sinal "+sig.id+" aberto.");
-  HOOKS.beep("open");
-  return true;
+  const why=openSignal(sig);
+  if(!why)return true;
+  const text="Sinal "+sig.id+" não abriu: "+why+".";
+  HOOKS.note(text);
+  return deny(sig.x,sig.z,text);
 }
 
 function toggleSwitch(node){
@@ -142,6 +198,7 @@ function reverse(tr){
   tr.v=0;
   tr.flip=!tr.flip;
   release(r=>r.tr===tr.id);
+  for(const id in S.passing)if(S.passing[id].tr===tr.id)delete S.passing[id];
   return true;
 }
 
@@ -158,6 +215,7 @@ function addScore(n,x,z){
 const pendingJobs=tr=>tr.jobs.filter(j=>!j.done);
 const jobMatches=(j,e)=>j.k==="terminal"?e.kind==="terminal":e.kind==="platform"&&e.station===j.st;
 const jobText=j=>j.k==="terminal"?"descarregar no pátio":"parar na "+(j.st==="central"?"Central":"Estação Jardim");
+const needOf=(tr,j)=>j&&j.k==="terminal"?UNLOAD_TIME:TYPES[tr.type].need;
 
 function exitTrain(tr,key){
   const T=TYPES[tr.type],node=N[PORTALS[key].node];
@@ -252,6 +310,7 @@ function stepTrain(tr,dt){
     tr.outside=false;
     tr.v=T.vmax*.7;
   }
+  alignAhead(tr);
   let el=tr.path[tr.path.length-1],e=E[el.e];
   let end=el.start+e.len,to=toNode(el);
   const sig=SIG_AT[el.e+":"+to],sp=end-10;
@@ -268,11 +327,15 @@ function stepTrain(tr,dt){
     const jd=Math.max(0,jp-tr.s);
     dist=Math.min(dist,jd);
     if(jd<.5&&tr.v<.5){
-      tr.dwell+=dt;
-      if(tr.dwell>=T.need){
+      if(job.k==="terminal"){
+        const owner=S.crane&&trainById(S.crane);
+        if(!owner||!pendingJobs(owner).some(j=>j.k==="terminal"))S.crane=tr.id;
+      }
+      if(job.k!=="terminal"||S.crane===tr.id)tr.dwell+=dt;
+      if(tr.dwell>=needOf(tr,job)){
         job.done=true;
         tr.dwell=0;
-        if(job.k==="terminal"){reverse(tr);radio(tr.id+" descarregou e já inverteu o sentido. Aguardando sinal.")}
+        if(job.k==="terminal"){S.crane=null;tr.unloaded=true;reverse(tr);radio(tr.id+" teve os containers descarregados e já inverteu o sentido. Aguardando sinal.")}
         else radio(tr.id+" embarque concluído na "+e.name+".");
         HOOKS.beep("call");
         return;
@@ -282,12 +345,14 @@ function stepTrain(tr,dt){
   let target=tr.hold?0:Math.min(T.vmax,Math.sqrt(2*DEC*dist));
   if(!tr.hold&&dist>.01&&target<10)target=10;
   tr.v=target>tr.v?Math.min(target,tr.v+ACC*dt):Math.max(target,tr.v-DEC*2*dt);
+  if(tr.v>1&&S.crane===tr.id)S.crane=null;
   const move=Math.min(tr.v*dt,dist);
   tr.s+=move;
   if(move>=dist)tr.v=0;
   if(sig&&!el.passed&&S.sig[sig.id]&&tr.s>=sp){
     el.passed=true;
     S.sig[sig.id]=false;
+    S.passing[sig.id]={tr:tr.id,s:sp};
     for(const table of [S.resE,S.resN])for(const k in table)if(table[k].sig===sig.id&&!table[k].tr)table[k].tr=tr.id;
   }
   while(tr.s>end){
@@ -380,10 +445,10 @@ function spawn(){
   if(type==="cg"&&(from==="O"||from==="S"||from==="N")&&(script||Math.random()<.55)){
     if(!script)to=rnd(["O","S","N"]);
     jobs.push({k:"terminal",done:false});
-    extra+=90;
+    extra+=110;
   }
   const T=TYPES[type],id=T.code+" "+S.serial++,budget=T.budget+extra;
-  S.trains.push({id,type,from,to,jobs,dwell:0,hold:false,outside:true,flip:false,v:0,s:0,path:[{e:PORTALS[from].entry,d:1,start:0,passed:false}],budget,left:budget,crash:0});
+  S.trains.push({id,type,from,to,jobs,box:jobs.some(j=>j.k==="terminal"),unloaded:false,dwell:0,hold:false,outside:true,flip:false,v:0,s:0,path:[{e:PORTALS[from].entry,d:1,start:0,passed:false}],budget,left:budget,crash:0});
   S.spawned++;
   radio(id+" pede entrada em "+PORTALS[from].name+" ("+PORTALS[from].sig+"), destino "+PORTALS[to].name+(to===from?" (ida e volta)":"")+(jobs.length?", para "+jobs.map(jobText).join(" e "):"")+".");
   HOOKS.beep("call");
@@ -401,6 +466,10 @@ function step(dt){
       else S.next=2;
     }
   }
+  for(const id in S.passing){
+    const p=S.passing[id],t=trainById(p.tr);
+    if(!t||t.s-lenOf(t)>p.s)delete S.passing[id];
+  }
   updateCrossings(dt);
   for(const tr of [...S.trains]){
     if(tr.crash){tr.crash-=dt;if(tr.crash<=0)removeTrain(tr);continue}
@@ -414,8 +483,9 @@ function step(dt){
 function plan(tr,reversed){
   let last=tr.path[tr.path.length-1];
   if(reversed)last={e:last.e,d:-last.d};
-  const jobs=pendingJobs(tr);
-  if(jobs.some(j=>jobMatches(j,E[last.e])))return {edges:[],turns:[]};
+  const all=pendingJobs(tr);
+  if(all.some(j=>j.k==="terminal"&&jobMatches(j,E[last.e])))return {edges:[],turns:[]};
+  const jobs=all.filter(j=>!jobMatches(j,E[last.e]));
   const goal=PORTALS[tr.to].node;
   const ahead=SIG_AT[last.e+":"+toNode(last)];
   const mine=r=>r.tr===tr.id||(!r.tr&&ahead&&r.sig===ahead.id);
@@ -432,10 +502,7 @@ function plan(tr,reversed){
         seen.add(q.node+nx);
         if(avoid&&E[nx].kind!=="track"&&(S.resE[nx]&&!mine(S.resE[nx])||S.trains.some(t=>t!==tr&&occupies(t,nx))))continue;
         let turns=q.turns;
-        if(n.sw){
-          const want=q.from===n.sw.c?n.sw.b.indexOf(nx):n.sw.b.indexOf(q.from);
-          if(want!==S.sw[q.node])turns=[...turns,{node:q.node,at:q.edges.length}];
-        }
+        if(n.sw&&q.from===n.sw.c&&n.sw.b.indexOf(nx)!==S.sw[q.node])turns=[...turns,{node:q.node,at:q.edges.length}];
         const found={node:other(E[nx],q.node),from:nx,edges:[...q.edges,nx],turns};
         if(jobs.some(j=>jobMatches(j,E[nx])))return found;
         queue.push(found);
@@ -469,7 +536,7 @@ function adviceFor(tr){
   if(tr.outside&&S.sig[PORTALS[tr.from].sig])return "";
   if(tr.hold)return tr.id+" está segurado. Use Liberar para ele seguir.";
   const last=tr.path[tr.path.length-1],e=E[last.e];
-  if(tr.dwell>0)return tr.id+(e.kind==="terminal"?" descarregando no "+e.name+".":" embarcando na "+e.name+".");
+  if(tr.dwell>0&&tr.v<1)return tr.id+(e.kind==="terminal"?": o guindaste está descarregando no "+e.name+".":" embarcando na "+e.name+".");
   const n=nextStep(tr);
   if(!n)return plan(tr,true)?tr.id+": para chegar a "+PORTALS[tr.to].name+", inverta o sentido quando ele parar.":"";
   const turns=n.turns.map(k=>"AMV "+N[k].n);
@@ -492,12 +559,9 @@ function autoRoute(tr,quiet){
   if(locked){if(!quiet)deny(N[locked].x,N[locked].z,"Rota de "+tr.id+": AMV "+N[locked].n+" em uso. Tente daqui a pouco.");return false}
   if(quiet){
     for(const k of n.turns)S.sw[k]=1-S.sw[k];
-    const r=trace(n.signal);
-    if(r.bad||r.edges.some(x=>S.resE[x]||occupied(x))||r.nodes.some(k=>N[k].sw&&(S.resN[k]||spans(k)))||(isEntry(n.signal)&&(S.resE[n.signal.edge]||occupied(n.signal.edge)))){
-      for(const k of n.turns)S.sw[k]=1-S.sw[k];
-      return false;
-    }
-    return toggleSignal(n.signal);
+    if(!openSignal(n.signal))return true;
+    for(const k of n.turns)S.sw[k]=1-S.sw[k];
+    return false;
   }
   for(const k of n.turns)toggleSwitch(k);
   return toggleSignal(n.signal);
@@ -508,11 +572,12 @@ function statusOf(tr){
   if(tr.outside)return "Aguardando entrada em "+PORTALS[tr.from].name+" (sinal "+PORTALS[tr.from].sig+")";
   if(tr.hold)return "Segurado pelo controle";
   const last=tr.path[tr.path.length-1],e=E[last.e],to=toNode(last);
-  if(tr.dwell>0)return e.kind==="terminal"?"Descarregando no "+e.name:"Embarcando na "+e.name;
+  if(tr.dwell>0&&tr.v<1)return e.kind==="terminal"?"Descarregando no "+e.name+" ("+Math.min(6,Math.floor(tr.dwell/UNLOAD_TIME*6))+" de 6 containers)":"Embarcando na "+e.name;
+  if(e.kind==="terminal"&&S.crane&&S.crane!==tr.id&&pendingJobs(tr).some(j=>j.k==="terminal")&&tr.v<.5)return "Esperando o guindaste";
   if(tr.v>.5)return e.name?"Passando por "+e.name:"Em movimento";
   const sig=SIG_AT[last.e+":"+to];
   if(sig&&!last.passed&&!S.sig[sig.id])return "Aguardando no sinal "+sig.id;
-  if(N[to].sw&&nextEdge(to,last.e)==="blocked")return "Parado no AMV "+N[to].n+" virado";
+  if(N[to].sw&&nextEdge(to,last.e)==="blocked")return "Esperando o AMV "+N[to].n+" liberar";
   if(reach(tr,120).some(h=>!crossingSafe(h.c)))return "Esperando a cancela fechar";
   return "Parado";
 }
