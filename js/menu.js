@@ -1,5 +1,5 @@
 "use strict";
-const SETTINGS={lang:"",freq:1,muted:false,light:0,quality:1,assist:true};
+const SETTINGS={lang:"",freq:1,muted:false,music:true,light:0,quality:1,assist:true};
 const MENU={screen:"",parent:"title",camera:null,sway:0,think:0};
 const SETTINGS_KEY="machino-settings";
 const STILL=typeof matchMedia==="function"?matchMedia("(prefers-reduced-motion: reduce)"):{matches:false};
@@ -23,6 +23,7 @@ function saveSettings(){
 function setOption(key,value){
   SETTINGS[key]=value;
   saveSettings();
+  if(key==="music"&&value)wakeAudio();
   if(key==="lang"){LANG=value;applyLanguage()}
   else if(key==="quality")setQuality(value);
   else{
@@ -87,6 +88,7 @@ const SCREENS={
       dom("h1",{},txt("settings")),
       languageChoices(),
       frequencyChoices(),
+      choices("music",txt("music"),[[true,txt("musicOn")],[false,txt("musicOff")]]),
       choices("muted",txt("sound"),[[false,txt("on")],[true,txt("off")]]),
       choices("light",txt("lighting"),txt("lightNames").map((name,i)=>[i,name])),
       choices("quality",txt("graphics"),[[1,txt("graphicsNames")[1]],[0,txt("graphicsNames")[0]]]),
@@ -140,6 +142,7 @@ function showScreen(name,keep){
   setBackdrop(MENU.parent==="title"&&name!=="end");
   const target=keep&&box.querySelector('[data-key="'+keep+'"] [aria-pressed="true"]')||box.querySelector(".primary")||box.querySelector("button");
   if(target)target.focus({preventScroll:true});
+  syncMusic();
 }
 
 function setBackdrop(on){
@@ -154,6 +157,7 @@ function closeMenu(){
   MENU.screen="";
   $("overlay").hidden=true;
   setBackdrop(false);
+  syncMusic();
 }
 
 function goBack(){
@@ -186,6 +190,20 @@ function wakeAudio(){
   if(UI.audio){if(UI.audio.state==="suspended")UI.audio.resume();return}
   try{UI.audio=new AudioContext()}catch(e){UI.audio=null}
 }
+
+function syncMusic(){
+  if(SETTINGS.music&&MENU.screen&&UI.audio&&!document.hidden)MUSIC.start(UI.audio);
+  else MUSIC.stop();
+}
+
+function unlockAudio(){
+  if(!SETTINGS.music||!MENU.screen)return;
+  wakeAudio();
+  syncMusic();
+}
+
+for(const type of ["click","keydown","touchend"])addEventListener(type,unlockAudio);
+document.addEventListener("visibilitychange",syncMusic);
 
 function openTitle(){
   UI.paused=true;
