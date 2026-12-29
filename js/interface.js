@@ -120,13 +120,44 @@ function placeElement(el,x,y,z){
   const p=toScreen(x,y,z);
   const inside=p&&p.x>-60&&p.x<CAM.width+60&&p.y>-40&&p.y<CAM.height+40;
   el.style.display=inside?"":"none";
-  if(inside)el.style.transform="translate("+p.x.toFixed(1)+"px,"+p.y.toFixed(1)+"px) translate(-50%,-50%)";
+  if(!inside)return null;
+  moveElement(el,p.x,p.y);
+  return p;
+}
+
+function moveElement(el,x,y){el.style.transform="translate("+x.toFixed(1)+"px,"+y.toFixed(1)+"px) translate(-50%,-50%)"}
+
+const REACH=120;
+const boxOf=(el,p)=>({x:p.x,y:p.y,w:el.offsetWidth,h:el.offsetHeight});
+const overlapArea=(a,b)=>Math.max(0,(a.w+b.w)/2+2-Math.abs(a.x-b.x))*Math.max(0,(a.h+b.h)/2+2-Math.abs(a.y-b.y));
+const crowding=(box,taken)=>taken.reduce((sum,other)=>sum+overlapArea(box,other),0);
+
+function placeClear(item,x,y,z,taken){
+  const p=placeElement(item.el,x,y,z);
+  if(!p)return;
+  const home=boxOf(item.el,p);
+  let best={box:home,side:"",cost:crowding(home,taken),rank:0};
+  if(best.cost){
+    for(const other of taken){
+      const dx=(other.w+home.w)/2+3,dy=(other.h+home.h)/2+3;
+      for(const [side,bx,by] of [["up",home.x,other.y-dy],["down",home.x,other.y+dy],["left",other.x-dx,home.y],["right",other.x+dx,home.y]]){
+        const far=Math.hypot(bx-home.x,by-home.y);
+        if(far>REACH)continue;
+        const box={x:bx,y:by,w:home.w,h:home.h},cost=crowding(box,taken),rank=far-(side===item.side?14:0);
+        if(cost<best.cost||cost===best.cost&&rank<best.rank)best={box,side,cost,rank};
+      }
+    }
+    if(best.side)moveElement(item.el,best.box.x,best.box.y);
+  }
+  item.side=best.side;
+  taken.push(best.box);
 }
 
 const trainTags=new Map();
 
 function updateLabels(dt){
   $("labels").classList.toggle("far",CAM.dist>2500);
+  const taken=[],portals=[];
   for(const m of UI.marks){
     if(m.call){
       const c=m.call();
@@ -151,11 +182,15 @@ function updateLabels(dt){
       const text=t?txt("portalWaiting",t.id,PORTALS[m.portal].sig):"";
       setText(m.small,text);
       m.el.classList.toggle("waiting",!!t);
+      portals.push(m);
+      continue;
     }
-    placeElement(m.el,m.x,m.y,m.z);
+    const p=placeElement(m.el,m.x,m.y,m.z);
+    if(p&&(m.sig||m.amv))taken.push(boxOf(m.el,p));
   }
+  for(const m of portals)placeClear(m,m.x,m.y,m.z,taken);
   for(const [tr,tag] of trainTags)if(!S.trains.includes(tr)){tag.el.remove();trainTags.delete(tr)}
-  for(const tr of S.trains){
+  for(const tr of [...S.trains].sort((a,b)=>(b.id===UI.selected)-(a.id===UI.selected))){
     let tag=trainTags.get(tr);
     if(!tag){
       const el=mark("train",'<i style="background:'+PORTALS[tr.to].color+'"></i><b></b><u></u>',()=>{UI.selected=tr.id;updatePanel()});
@@ -164,12 +199,12 @@ function updateLabels(dt){
     const view=TRAINVIEW.get(tr),head=view&&view.head;
     if(!head){tag.el.style.display="none";continue}
     const job=pendingJobs(tr)[0];
-    setText(tag.b,tr.type==="mt"?tr.id+" · "+txt("tagRepair"):tr.id+" → "+PORTALS[tr.to].short+(job?" · "+(job.k==="terminal"?txt("tagYard"):job.st==="central"?"Central":"Jardim"):""));
+    setText(tag.b,CAM.dist>2500&&UI.selected!==tr.id?tr.id:tr.type==="mt"?tr.id+" · "+txt("tagRepair"):tr.id+" → "+PORTALS[tr.to].short+(job?" · "+(job.k==="terminal"?txt("tagYard"):job.st==="central"?"Central":"Jardim"):""));
     tag.el.classList.toggle("selected",UI.selected===tr.id);
     tag.el.classList.toggle("late",tr.left<0);
     tag.el.classList.toggle("works",tr.type==="mt");
     tag.u.style.width=tr.dwell>0&&tr.v<1?Math.min(100,tr.dwell/needOf(tr,job)*100)+"%":"0";
-    placeElement(tag.el,head.x,58,head.z);
+    placeClear(tag,head.x,58,head.z,taken);
   }
   UI.pops=UI.pops.filter(p=>{
     p.t-=dt;

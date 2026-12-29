@@ -50,6 +50,7 @@ main{display:grid;grid-template-columns:minmax(0,1fr) 320px;grid-template-rows:m
 .far .mark.sig{padding:2px}
 .far .mark.sig span{display:none}
 .far .mark.amv{width:15px;height:15px;font-size:9px;border-width:1px}
+.mark.sig,.mark.amv{z-index:6}
 .mark.portal{display:flex;align-items:center;gap:6px;padding:5px 10px;background:#1c2733ee;font-size:14px;z-index:3}
 .mark.portal i{width:11px;height:11px;border-radius:50%}
 .mark.portal small{color:var(--amber);font-size:12px}
@@ -58,6 +59,8 @@ main{display:grid;grid-template-columns:minmax(0,1fr) 320px;grid-template-rows:m
 @keyframes pulse{to{box-shadow:0 0 0 5px #f2b21b55}}
 .mark.train{display:flex;align-items:center;gap:6px;padding:4px 8px;font-size:12px;background:#1c2733ee;z-index:4;overflow:hidden}
 .mark.train i{width:9px;height:9px;border-radius:50%}
+.far .mark.train{gap:4px;padding:2px 6px;font-size:11px}
+.far .mark.train i{width:7px;height:7px}
 .mark.train u{position:absolute;left:0;bottom:0;height:3px;background:var(--go);text-decoration:none}
 .mark.train.late b{color:#ff9aa0}
 .mark.train.selected{background:var(--amber);color:#1b1503;border-color:var(--amber)}
