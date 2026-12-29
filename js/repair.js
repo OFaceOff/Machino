@@ -1,13 +1,8 @@
 "use strict";
-TYPES.mt={name:"Reparos",code:"RP",cars:2,vmax:62,points:0,budget:1e9,color:"#f07a1a",need:0};
+TYPES.mt={code:"RP",cars:2,vmax:62,points:0,budget:1e9,color:"#f07a1a",need:0};
 const WORK_TIME=36,WORK_PATIENCE=80,WORK_FIRST=50,WORK_TRACKS=["loop1","loop2","p1","p2","p3","p4"];
 
 const isRepair=tr=>!!tr&&tr.type==="mt";
-const fem=edge=>E[edge].kind==="platform";
-const theTrack=edge=>(fem(edge)?"a ":"o ")+E[edge].name;
-const inTrack=edge=>(fem(edge)?"na ":"no ")+E[edge].name;
-const toTrack=edge=>(fem(edge)?"a caminho da ":"a caminho do ")+E[edge].name;
-const shutText=edge=>fem(edge)?"interditada":"interditado";
 
 function pathOf(tr){
   const out=new Set();
@@ -57,7 +52,7 @@ function repairSignal(sig){
 function closedReason(sig,edges){
   const w=S.work;
   if(!w||!edges.includes(w.edge)||repairSignal(sig))return "";
-  return theTrack(w.edge)+" está "+shutText(w.edge)+" para manutenção";
+  return ["whyClosed",w.edge];
 }
 
 function spawnRepair(){
@@ -69,8 +64,8 @@ function spawnRepair(){
   S.trains.push({id,type:"mt",from,to,jobs:[{k:"work",edge,done:false}],box:false,unloaded:false,dwell:0,hold:false,outside:true,flip:false,v:0,s:0,path:[{e:PORTALS[from].entry,d:1,start:0,passed:false}],budget:T.budget,left:T.budget,crash:0,think:0,idle:0});
   S.work={edge,id};
   S.workWait=75+Math.random()*50;
-  radio("Manutenção programada: "+theTrack(edge)+" fica "+shutText(edge)+" até o trem de reparos "+id+" terminar o serviço.","warn");
-  HOOKS.note("Manutenção: "+theTrack(edge)+" fica "+shutText(edge)+" por um tempo.");
+  radio(["planned",edge,id],"warn");
+  HOOKS.note(["plannedNote",edge]);
   HOOKS.beep("call");
   return true;
 }
@@ -79,7 +74,7 @@ function driveRepair(tr,dt){
   const working=tr.dwell>0&&tr.v<1;
   tr.idle=tr.v>1||working?0:tr.idle+dt;
   if(tr.idle>WORK_PATIENCE){
-    radio("Trem de reparos "+tr.id+" recolhido para liberar o tráfego.","warn");
+    radio(["recalled",tr.id],"warn");
     removeTrain(tr);
     S.work=null;
     return;

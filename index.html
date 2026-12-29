@@ -3,46 +3,45 @@
 <head>
 <meta charset="utf-8">
 <title>Machino</title>
-<meta name="claude:search" content="Machino é um jogo de controle ferroviário em 3D visto de cima, em português. O jogador vira desvios, abre sinais, segura e inverte trens numa cidade viva, com carros, pedestres, semáforos e cancelas nas passagens de nível. Há cenas de bombeiros, ambulância e polícia, um trem de reparos que interdita vias e um guindaste que descarrega containers no pátio.">
+<meta name="claude:search" content="Machino é um jogo de controle ferroviário em 3D visto de cima, em português e inglês, com tela de abertura, configurações e frequência dos trens ajustável. O jogador vira desvios, abre sinais, segura e inverte trens numa cidade viva, com passagens de nível, bombeiros, ambulância, polícia, trem de reparos e guindaste no pátio.">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%231c2733'/%3E%3Cpath d='M9 3v26M23 3v26' stroke='%23e8ebe4' stroke-width='3'/%3E%3Cpath d='M5 9h22M5 16h22M5 23h22' stroke='%23f2b21b' stroke-width='2'/%3E%3C/svg%3E">
+<link rel="icon" type="image/svg+xml" href="assets/icon.svg">
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
 <div id="app">
   <header>
-    <div class="brand"><strong>Machino</strong><span>v1.0.4</span></div>
+    <div class="brand"><img src="assets/icon.svg" alt="" width="30" height="30"><strong>Machino</strong><span id="version">v1.0.5</span></div>
     <dl class="stats">
-      <div><dt>Hora</dt><dd id="clock">16:30</dd></div>
-      <div><dt>Pontos</dt><dd id="score">0</dd></div>
-      <div><dt>Entregues</dt><dd id="done">0</dd></div>
-      <div><dt>Ocorrências</dt><dd id="inc">0/3</dd></div>
+      <div><dt data-i18n="clock">Hora</dt><dd id="clock">16:30</dd></div>
+      <div><dt data-i18n="score">Pontos</dt><dd id="score">0</dd></div>
+      <div><dt data-i18n="delivered">Entregues</dt><dd id="done">0</dd></div>
+      <div><dt data-i18n="incidents">Ocorrências</dt><dd id="inc">0/3</dd></div>
     </dl>
     <div class="ctrls">
       <button id="pause" type="button" aria-pressed="false">Pausar</button>
       <button type="button" data-speed="1" aria-pressed="true">1x</button>
       <button type="button" data-speed="2" aria-pressed="false">2x</button>
       <button type="button" data-speed="3" aria-pressed="false">3x</button>
-      <button id="light" type="button">Luz: auto</button>
-      <button id="gfx" type="button">3D: alto</button>
+      <button id="freq" type="button">Frequência: normal</button>
       <button id="mute" type="button">Som: sim</button>
-      <button id="help" type="button">Ajuda</button>
+      <button id="menu" type="button" data-i18n="menu">Menu</button>
     </div>
   </header>
   <main>
     <div id="stage">
-      <canvas id="map" aria-label="Mapa da cidade e da malha ferroviária"></canvas>
+      <canvas id="map" data-i18n-label="mapLabel" aria-label="Mapa da cidade e da malha ferroviária"></canvas>
       <div id="labels"></div>
       <div id="hint" aria-live="polite"><p></p></div>
       <div id="corner">
         <div class="views">
-          <button id="zin" type="button" aria-label="Aproximar">+</button>
-          <button id="zout" type="button" aria-label="Afastar">−</button>
-          <button id="rot" type="button">Girar</button>
-          <button id="home" type="button">Estação</button>
-          <button id="fit" type="button">Ver tudo</button>
+          <button id="zin" type="button" data-i18n-label="zoomIn" aria-label="Aproximar">+</button>
+          <button id="zout" type="button" data-i18n-label="zoomOut" aria-label="Afastar">−</button>
+          <button id="rot" type="button" data-i18n="rotate">Girar</button>
+          <button id="home" type="button" data-i18n="station">Estação</button>
+          <button id="fit" type="button" data-i18n="showAll">Ver tudo</button>
         </div>
-        <canvas id="mini" width="240" height="160" aria-label="Minimapa"></canvas>
+        <canvas id="mini" width="240" height="160" data-i18n-label="miniLabel" aria-label="Minimapa"></canvas>
       </div>
     </div>
     <aside>
@@ -50,27 +49,28 @@
         <div id="selName">Nenhum trem selecionado</div>
         <div id="selInfo">Clique num trem no mapa ou na lista.</div>
         <div class="row">
-          <button id="route" type="button" disabled>Preparar rota</button>
+          <button id="route" type="button" data-i18n="setRoute" disabled>Preparar rota</button>
           <button id="hold" type="button" disabled>Segurar</button>
-          <button id="rev" type="button" disabled>Inverter</button>
-          <button id="follow" type="button" disabled>Seguir</button>
-          <button id="tow" type="button" disabled>Recolher (-100)</button>
+          <button id="rev" type="button" data-i18n="reverse" disabled>Inverter</button>
+          <button id="follow" type="button" data-i18n="follow" disabled>Seguir</button>
+          <button id="tow" type="button" data-i18n="tow" disabled>Recolher (-100)</button>
         </div>
       </section>
       <section id="listWrap">
-        <h2>Trens na área</h2>
+        <h2 data-i18n="trainsHere">Trens na área</h2>
         <ul id="list"></ul>
       </section>
       <section id="radio">
-        <h2>Rádio</h2>
+        <h2 data-i18n="radioTitle">Rádio</h2>
         <ol id="log"></ol>
       </section>
     </aside>
   </main>
 </div>
-<div id="overlay" hidden><div class="card" id="card" role="dialog" aria-modal="true"></div></div>
+<div id="overlay" hidden><div id="screen" role="dialog" aria-modal="true" aria-label="Machino"></div></div>
 <script src="vendor/three.min.js"></script>
 <script src="js/map.js"></script>
+<script src="js/i18n.js"></script>
 <script src="js/railway.js"></script>
 <script src="js/repair.js"></script>
 <script src="js/traffic.js"></script>
@@ -87,6 +87,7 @@
 <script src="js/police3d.js"></script>
 <script src="js/camera.js"></script>
 <script src="js/interface.js"></script>
+<script src="js/menu.js"></script>
 <script src="js/main.js"></script>
 </body>
 </html>

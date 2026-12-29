@@ -55,20 +55,29 @@ const SIGN_HEIGHT=Math.ceil(SIGNS.length/2)*64;
 let signAtlas=null;
 
 function buildSignAtlas(){
-  signAtlas=canvasTexture(1024,SIGN_HEIGHT,(g)=>{
-    SIGNS.forEach(([text,bg],i)=>{
-      const x=(i%2)*512,y=Math.floor(i/2)*64;
-      g.fillStyle=bg;
-      g.fillRect(x,y,512,64);
-      g.strokeStyle="#f4e7c5";
-      g.lineWidth=4;
-      g.strokeRect(x+5,y+5,502,54);
-      g.fillStyle="#fff6dd";
-      g.font="700 36px 'Bahnschrift','DIN Alternate','Arial Narrow',sans-serif";
-      g.textAlign="center";
-      g.textBaseline="middle";
-      g.fillText(text,x+256,y+34,480);
-    });
+  signAtlas=canvasTexture(1024,SIGN_HEIGHT,paintSigns);
+}
+
+function relabelSigns(){
+  if(!signAtlas)return;
+  paintSigns(signAtlas.image.getContext("2d"));
+  signAtlas.needsUpdate=true;
+}
+
+function paintSigns(g){
+  const names=txt("signs");
+  SIGNS.forEach(([text,bg],i)=>{
+    const x=(i%2)*512,y=Math.floor(i/2)*64;
+    g.fillStyle=bg;
+    g.fillRect(x,y,512,64);
+    g.strokeStyle="#f4e7c5";
+    g.lineWidth=4;
+    g.strokeRect(x+5,y+5,502,54);
+    g.fillStyle="#fff6dd";
+    g.font="700 36px 'Bahnschrift','DIN Alternate','Arial Narrow',sans-serif";
+    g.textAlign="center";
+    g.textBaseline="middle";
+    g.fillText(names?names[i]:text,x+256,y+34,480);
   });
 }
 

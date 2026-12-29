@@ -16,13 +16,16 @@ function advance(dt){
     }
     if(n===9)LOOP.acc=0;
     if(S.over)endShift();
+  }else if(UI.attract&&S.demo){
+    demoTick(dt);
+    if(S.over||S.t>420)startDemo();
   }else if(UI.attract)stepTraffic(dt);
 }
 
 function updateView(dt){
   const moving=!UI.paused||UI.attract;
   if(moving)LOOP.time+=dt;
-  setDaylight(UI.light===1?0:UI.light===2?1:.2+.8*Math.min(1,S.t/540));
+  setDaylight(SETTINGS.light===1?0:SETTINGS.light===2?1:.2+.8*Math.min(1,S.t/540));
   const sel=UI.selected&&trainById(UI.selected);
   if(UI.selected&&!sel){UI.selected=null;CAM.follow=false}
   if(CAM.follow&&sel&&!sel.outside){
@@ -33,6 +36,7 @@ function updateView(dt){
       CAM.z+=(p.z-CAM.z)*k;
     }
   }
+  swayCamera(dt);
   applyCamera();
   updateLife(LOOP.time,moving?dt:0);
   updateTrains(UI.selected);
@@ -74,18 +78,21 @@ function frame(now){
   requestAnimationFrame(frame);
 }
 
-function fail(text){
-  $("card").innerHTML="<h1>Machino</h1><p></p>";
-  $("card").querySelector("p").textContent=text;
+function fail(key){
+  $("screen").className="card";
+  $("screen").innerHTML="<h1>Machino</h1><p></p>";
+  $("screen").querySelector("p").textContent=txt(key);
   $("overlay").hidden=false;
 }
 
 function boot(data){
-  if(!window.THREE)return fail("Não foi possível carregar a biblioteca 3D (vendor/three.min.js). Confira se a pasta vendor está junto do index.html.");
-  try{setupGraphics($("map"))}catch(e){return fail("Este navegador não conseguiu iniciar o 3D (WebGL). Ative a aceleração de hardware ou tente outro navegador.")}
-  const saved=data&&data.v===4&&data.S;
-  S=saved||newState(true);
-  window.claude?.hot?.snapshot?.(()=>({S,v:4}));
+  loadSettings();
+  if(!window.THREE)return fail("noThree");
+  try{setupGraphics($("map"))}catch(e){return fail("noWebgl")}
+  const saved=data&&data.v===5&&data.S&&!data.S.demo?data.S:null;
+  S=saved||newState(true,SETTINGS.freq);
+  if(!saved)S.demo=true;
+  window.claude?.hot?.snapshot?.(()=>({S,v:5}));
   buildCity();
   buildTracks();
   buildRouteMarks();
@@ -105,12 +112,19 @@ function boot(data){
   setupControls($("map"),tap);
   resize();
   homeView();
-  drawLog();
-  updatePanel();
-  syncButtons();
+  applyLanguage();
+  if(SETTINGS.quality===0)setQuality(0);
   if(saved&&S.over)endShift();
-  else if(saved&&S.t>0){$("overlay").hidden=true;UI.attract=false;UI.paused=false;syncButtons()}
-  else showHelp(true);
+  else if(saved&&S.live){
+    SETTINGS.freq=S.freq;
+    UI.attract=false;
+    UI.paused=false;
+    updatePanel();
+    syncButtons();
+  }else{
+    startDemo();
+    openTitle();
+  }
   requestAnimationFrame(frame);
 }
 addEventListener("DOMContentLoaded",()=>{

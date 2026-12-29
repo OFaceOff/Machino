@@ -1,12 +1,11 @@
 "use strict";
 const $=id=>document.getElementById(id);
-const UI={paused:true,speed:1,muted:false,selected:null,attract:true,audio:null,light:0,quality:1,pops:[],smoke:[],rows:new Map(),marks:null,mini:null,note:null};
-const LIGHT_NAMES=["Luz: auto","Luz: dia","Luz: noite"];
+const UI={paused:true,speed:1,selected:null,attract:true,audio:null,pops:[],smoke:[],rows:new Map(),marks:null,mini:null,note:null};
 
 function setText(node,text){if(node.textContent!==text)node.textContent=text}
 
 function beep(kind){
-  if(UI.muted||!UI.audio)return;
+  if(SETTINGS.muted||!UI.audio||S.demo)return;
   const notes={switch:[[180,0,.05,"square"]],open:[[520,0,.08],[780,.08,.1]],close:[[520,0,.08],[360,.08,.1]],deny:[[140,0,.18,"sawtooth"]],call:[[660,0,.12],[880,.14,.16]],good:[[523,0,.09],[659,.09,.09],[784,.18,.18]],crash:[[90,0,.6,"sawtooth"],[60,.1,.7,"square"]],bell:[[1180,0,.16,"triangle",.035],[1560,0,.1,"sine",.02]],siren:[[740,0,.24,"triangle",.045],[560,.26,.24,"triangle",.045]]}[kind];
   for(const [f,at,dur,type,vol] of notes){
     const o=UI.audio.createOscillator(),g=UI.audio.createGain(),t=UI.audio.currentTime+at;
@@ -27,7 +26,7 @@ function drawLog(){
     const li=document.createElement("li"),b=document.createElement("b");
     li.className=m.tone;
     b.textContent=m.at;
-    li.append(b,m.text);
+    li.append(b,say(m.msg));
     ol.append(li);
   }
 }
@@ -50,11 +49,11 @@ function puff(x,z){
 }
 
 Object.assign(HOOKS,{
-  radio:drawLog,
+  radio(){if(!S.demo)drawLog()},
   beep,
-  pop(x,z,text,good){floating(x,z,"pop "+(good?"good":"bad"),text,1.9)},
-  flash(x,z){floating(x,z,"flash","",1)},
-  note(text){UI.note={text,until:performance.now()+5000};updatePanel()},
+  pop(x,z,text,good){if(!S.demo)floating(x,z,"pop "+(good?"good":"bad"),text,1.9)},
+  flash(x,z){if(!S.demo)floating(x,z,"flash","",1)},
+  note(msg){if(S.demo)return;UI.note={msg,until:performance.now()+5000};updatePanel()},
   crash:puff
 });
 
@@ -72,15 +71,13 @@ function buildMarks(){
   for(const id in SIGS){
     const sig=SIGS[id];
     const el=mark("sig",'<i></i><span>'+id+"</span>",()=>{if(!S.over){toggleSignal(sig);updatePanel()}});
-    el.setAttribute("aria-label","Sinal "+id);
     list.push({el,x:sig.x,y:44,z:sig.z,sig:id});
   }
   for(const k in N){
     const n=N[k];
     if(!n.sw)continue;
     const el=mark("amv",String(n.n),()=>{if(!S.over){toggleSwitch(k);updatePanel()}});
-    el.setAttribute("aria-label","Desvio AMV "+n.n);
-    list.push({el,x:n.x,y:4,z:n.z-21,amv:k});
+    list.push({el,x:n.x,y:4,z:n.z-21,amv:k,num:n.n});
   }
   for(const k in PORTALS){
     const P=PORTALS[k],n=N[P.node];
@@ -90,22 +87,22 @@ function buildMarks(){
     });
     list.push({el,x:clamp(n.x,70,W-70),y:30,z:clamp(n.z,60,H-60)-48,portal:k,small:el.querySelector("small")});
   }
-  list.push({el:mark("place","Central do Vale"),x:2030,y:64,z:1200,place:true});
-  list.push({el:mark("place","Estação Jardim"),x:2820,y:66,z:590,place:true});
-  list.push({el:mark("place minor","Pátio de cargas"),x:3230,y:96,z:1650,place:true});
-  list.push({el:mark("place minor","Bombeiros"),x:1495,y:62,z:1690,place:true});
-  list.push({el:mark("place minor","Hospital"),x:1860,y:62,z:580,place:true});
-  list.push({el:mark("place minor","Delegacia"),x:1495,y:62,z:1975,place:true});
-  list.push({el:mark("closed","Via interditada"),x:0,y:34,z:0,closed:true});
-  list.push({el:mark("call","Fogo!"),call:rescueCall});
-  list.push({el:mark("call police","Assalto!"),call:policeCall});
+  list.push({el:mark("place",""),key:"placeCentral",x:2030,y:64,z:1200,place:true});
+  list.push({el:mark("place",""),key:"placeJardim",x:2820,y:66,z:590,place:true});
+  list.push({el:mark("place minor",""),key:"placeYard",x:3230,y:96,z:1650,place:true});
+  list.push({el:mark("place minor",""),key:"placeFire",x:1495,y:62,z:1690,place:true});
+  list.push({el:mark("place minor",""),key:"placeHospital",x:1860,y:62,z:580,place:true});
+  list.push({el:mark("place minor",""),key:"placePolice",x:1495,y:62,z:1975,place:true});
+  list.push({el:mark("closed",""),key:"closedTrack",x:0,y:34,z:0,closed:true});
+  list.push({el:mark("call",""),call:rescueCall});
+  list.push({el:mark("call police",""),call:policeCall});
   UI.marks=list;
 }
 
 function rescueCall(){
   const run=RESCUE.run;
   if(!run||run.phase==="pack"||run.phase==="back")return null;
-  return {text:run.kind==="fire"?"Fogo!":"Socorro!",x:run.site.x,y:run.site.h+52,z:run.site.z};
+  return {text:txt(run.kind==="fire"?"callFire":"callHelp"),x:run.site.x,y:run.site.h+52,z:run.site.z};
 }
 
 function policeCall(){
@@ -113,10 +110,10 @@ function policeCall(){
   if(!run||run.phase==="back"||run.phase==="pack")return null;
   if(run.type==="chase"){
     const car=POLICE.units.suspect;
-    return run.phase==="arrest"?null:{text:"Pega ladrão!",x:car.x,y:44,z:car.z};
+    return run.phase==="arrest"?null:{text:txt("callThief"),x:car.x,y:44,z:car.z};
   }
-  if(run.type==="robbery")return run.phase==="arrest"&&run.t>=2.8?null:{text:"Assalto!",x:run.shop.x,y:58,z:run.shop.z};
-  return {text:"Blitz",x:run.site.stopX,y:48,z:run.site.street};
+  if(run.type==="robbery")return run.phase==="arrest"&&run.t>=2.8?null:{text:txt("callRobbery"),x:run.shop.x,y:58,z:run.shop.z};
+  return {text:txt("callBlitz"),x:run.site.stopX,y:48,z:run.site.street};
 }
 
 function placeElement(el,x,y,z){
@@ -151,7 +148,7 @@ function updateLabels(dt){
       if(m.open!==open){m.open=open;m.el.classList.toggle("open",open)}
     }else if(m.portal){
       const t=S.trains.find(o=>o.outside&&o.from===m.portal);
-      const text=t?t.id+" aguarda ("+PORTALS[m.portal].sig+")":"";
+      const text=t?txt("portalWaiting",t.id,PORTALS[m.portal].sig):"";
       setText(m.small,text);
       m.el.classList.toggle("waiting",!!t);
     }
@@ -167,7 +164,7 @@ function updateLabels(dt){
     const view=TRAINVIEW.get(tr),head=view&&view.head;
     if(!head){tag.el.style.display="none";continue}
     const job=pendingJobs(tr)[0];
-    setText(tag.b,tr.type==="mt"?tr.id+" · reparos":tr.id+" → "+PORTALS[tr.to].short+(job?(job.k==="terminal"?" · pátio":job.st==="central"?" · Central":" · Jardim"):""));
+    setText(tag.b,tr.type==="mt"?tr.id+" · "+txt("tagRepair"):tr.id+" → "+PORTALS[tr.to].short+(job?" · "+(job.k==="terminal"?txt("tagYard"):job.st==="central"?"Central":"Jardim"):""));
     tag.el.classList.toggle("selected",UI.selected===tr.id);
     tag.el.classList.toggle("late",tr.left<0);
     tag.el.classList.toggle("works",tr.type==="mt");
@@ -264,8 +261,8 @@ function timeText(left){
 }
 
 function routeLine(tr){
-  const jobs=tr.jobs.map(j=>(j.done?"Feito: ":"Precisa ")+jobText(j)+".").join(" ");
-  return PORTALS[tr.from].name+" → "+PORTALS[tr.to].name+". "+(jobs||"Direto, sem parada.");
+  const jobs=tr.jobs.map(j=>txt(j.done?"doneJob":"needsJob",j)).join(" ");
+  return PORTALS[tr.from].name+" → "+PORTALS[tr.to].name+". "+(jobs||txt("noStops"));
 }
 
 function updatePanel(){
@@ -286,7 +283,7 @@ function updatePanel(){
       UI.rows.set(tr.id,row);
       $("list").append(li);
     }
-    setText(row.b,tr.id+" · "+TYPES[tr.type].name);
+    setText(row.b,tr.id+" · "+txt("type",tr.type));
     setText(row.time,tr.type==="mt"?"":timeText(tr.left));
     row.time.className=tr.left<0?"late":tr.left<25?"soon":"";
     setText(row.span,routeLine(tr));
@@ -294,11 +291,11 @@ function updatePanel(){
     row.btn.setAttribute("aria-pressed",String(UI.selected===tr.id));
   }
   const sel=UI.selected&&trainById(UI.selected);
-  setText($("selName"),sel?sel.id+" · "+TYPES[sel.type].name:"Nenhum trem selecionado");
-  setText($("selInfo"),sel?"Destino "+PORTALS[sel.to].name+". "+statusOf(sel)+".":"Clique num trem no mapa ou na lista.");
+  setText($("selName"),sel?sel.id+" · "+txt("type",sel.type):txt("noSelection"));
+  setText($("selInfo"),sel?txt("bound",sel.to,statusOf(sel)):txt("pickTrain"));
   const locked=!sel||!!sel.crash||isRepair(sel);
   $("hold").disabled=locked;
-  setText($("hold"),sel&&sel.hold?"Liberar":"Segurar");
+  setText($("hold"),txt(sel&&sel.hold?"release":"hold"));
   $("rev").disabled=locked||!canReverse(sel);
   $("route").disabled=locked||!S.assist;
   $("follow").disabled=!sel||sel.outside;
@@ -308,9 +305,9 @@ function updatePanel(){
   if(S.assist&&!S.over){
     if(sel)advice=adviceFor(sel);
     else for(const tr of S.trains){if(tr.v<20||tr.outside){advice=adviceFor(tr);if(advice)break}}
-    if(!advice&&S.spawned===0)advice="Primeiro trem a caminho.";
+    if(!advice&&S.spawned===0)advice=txt("firstTrain");
   }
-  if(UI.note&&performance.now()<UI.note.until)advice=UI.note.text;
+  if(UI.note&&performance.now()<UI.note.until)advice=say(UI.note.msg);
   setText($("hint").firstElementChild,advice);
 }
 
@@ -347,80 +344,28 @@ function tap(px,py){
   selectTrain(found,false);
 }
 
-function record(value){
-  const key="machino-recorde-"+(S.assist?"assistido":"operador");
-  try{
-    const old=Number(localStorage.getItem(key)||0);
-    if(value!==undefined&&value>old)localStorage.setItem(key,String(value));
-    return Math.max(old,value||0);
-  }catch(e){return value||0}
-}
-
 function syncButtons(){
   $("pause").setAttribute("aria-pressed",String(UI.paused));
-  setText($("pause"),UI.paused?"Continuar":"Pausar");
+  setText($("pause"),txt(UI.paused?"resume":"pause"));
   document.querySelectorAll("[data-speed]").forEach(b=>b.setAttribute("aria-pressed",String(Number(b.dataset.speed)===UI.speed)));
-  setText($("mute"),UI.muted?"Som: não":"Som: sim");
-  setText($("light"),LIGHT_NAMES[UI.light]);
-  setText($("gfx"),UI.quality?"3D: alto":"3D: leve");
+  setText($("mute"),txt("soundBtn",!SETTINGS.muted));
+  setText($("freq"),txt("freqBtn",S&&!S.demo?S.freq:SETTINGS.freq));
 }
 
-function showHelp(initial){
-  UI.paused=true;
-  const running=!initial&&S.t>0&&!S.over;
-  UI.attract=!running;
-  syncButtons();
-  const card=$("card");
-  let assist=S.assist;
-  card.innerHTML='<h1>Machino</h1><p>Você controla o tráfego ferroviário de uma cidade inteira. Leve cada trem ao destino sem bater e, de preferência, no horário.</p><ol><li><b>Sinais:</b> clique na luz vermelha para liberar o trem. Ela volta a fechar quando ele passa. Se a via estiver ocupada ou reservada, ele não abre e o aviso no rodapé diz o motivo. Trens que chegam esperam fora do mapa até você abrir o sinal de entrada.</li><li><b>Desvios (AMV):</b> clique no número para escolher o caminho. O traço laranja mostra para onde está virado. Trem que chega por um desvio virado contra ele ajusta o AMV sozinho.</li><li><b>Paradas:</b> passageiros param na Central do Vale; quem vem de Alto Verde ou vai para lá também para na Estação Jardim. Alguns cargueiros levam containers: o guindaste descarrega no pátio e eles voltam. Expressos passam direto.</li><li><b>Passagens de nível:</b> as cancelas fecham sozinhas e o trem espera até a rua ficar livre. Trem parado em cima da rua gera reclamação.</li><li><b>Manutenção:</b> de vez em quando um trem de reparos fecha uma via para os funcionários consertarem. Ele anda sozinho; enquanto a via estiver em vermelho, mande os outros trens por outra.</li><li><b>Cidade viva:</b> bombeiros, ambulância e polícia agem por conta própria. É só cenário: você não precisa fazer nada.</li></ol><p>Arraste para mover, use a roda para aproximar e o botão direito (ou Q e E) para girar. Atalhos: espaço pausa, 1 2 3 mudam a velocidade, Tab troca de trem, A prepara a rota, H segura, R inverte, C segue, F mostra tudo, V volta à estação.</p>'+(running?'':'<div class="row"><button type="button" id="mA">Assistido</button><button type="button" id="mO">Operador</button></div><p class="note" id="mNote"></p>')+'<button type="button" class="primary" id="go">'+(running?"Voltar ao turno":"Começar turno")+'</button>';
-  if(!running){
-    const pick=v=>{
-      assist=v;
-      $("mA").setAttribute("aria-pressed",String(v));
-      $("mO").setAttribute("aria-pressed",String(!v));
-      $("mNote").textContent=v?"O intertravamento recusa sinais perigosos, o painel mostra a rota e o próximo passo, e o botão Preparar rota faz uma etapa por você (custa 10 pontos).":"Sem proteção e sem dicas. Um sinal aberto na hora errada causa colisão.";
-    };
-    $("mA").onclick=()=>pick(true);
-    $("mO").onclick=()=>pick(false);
-    pick(assist);
+function applyLanguage(){
+  document.documentElement.lang=LANGS[LANG];
+  for(const node of document.querySelectorAll("[data-i18n]"))node.textContent=txt(node.dataset.i18n);
+  for(const node of document.querySelectorAll("[data-i18n-label]"))node.setAttribute("aria-label",txt(node.dataset.i18nLabel));
+  for(const m of UI.marks){
+    if(m.key)m.el.textContent=txt(m.key);
+    else if(m.sig)m.el.setAttribute("aria-label",txt("signalLabel",m.sig));
+    else if(m.amv)m.el.setAttribute("aria-label",txt("switchLabel",m.num));
   }
-  $("go").onclick=()=>{
-    if(!UI.audio){try{UI.audio=new AudioContext()}catch(e){UI.audio=null}}
-    if(!running)startShift(assist);
-    $("overlay").hidden=true;
-    UI.paused=false;
-    UI.attract=false;
-    syncButtons();
-  };
-  $("overlay").hidden=false;
-  $("go").focus({preventScroll:true});
-}
-
-function startShift(assist){
-  S=newState(assist);
-  resetRescue();
-  resetPolice();
-  UI.note=null;
-  UI.selected=null;
-  CAM.follow=false;
-  for(const p of UI.pops)p.el.remove();
-  UI.pops=[];
-  for(const [,row] of UI.rows)row.li.remove();
-  UI.rows.clear();
+  relabelSigns();
   drawLog();
   updatePanel();
-}
-
-function endShift(){
-  resetRescue();
-  resetPolice();
-  UI.paused=true;
-  UI.attract=true;
-  const best=record(S.score);
-  $("card").innerHTML="<h1>"+(S.inc>=3?"Turno interrompido":"Fim do turno")+"</h1><p>"+(S.inc>=3?"Três colisões: a central foi fechada para investigação.":"Sua escala terminou.")+'</p><table><tr><td>Pontos</td><td>'+S.score+'</td></tr><tr><td>Trens entregues</td><td>'+S.done+'</td></tr><tr><td>Ocorrências</td><td>'+S.inc+'</td></tr><tr><td>Recorde no modo '+(S.assist?"assistido":"operador")+'</td><td>'+best+'</td></tr></table><button type="button" class="primary" id="again">Novo turno</button>';
-  $("again").onclick=()=>showHelp(true);
-  $("overlay").hidden=false;
   syncButtons();
+  if(MENU.screen)showScreen(MENU.screen,"lang");
 }
 
 const selectedTrain=()=>UI.selected&&trainById(UI.selected);
@@ -434,7 +379,7 @@ function actRoute(){
     S.score-=10;
     const p=t.outside?N[PORTALS[t.from].node]:carPos(t,t.s-TL/2);
     if(p)HOOKS.pop(clamp(p.x,70,W-70),clamp(p.z,60,H-60),"-10",false);
-  }else if(S.log[0]===before)radio("Nada a preparar para "+t.id+" agora.");
+  }else if(S.log[0]===before)radio(["nothing",t.id]);
   updatePanel();
 }
 function actFollow(){
@@ -449,23 +394,25 @@ function actTow(){
   if(!t||t.crash||isRepair(t))return;
   const p=(!t.outside&&carPos(t,t.s-TL/2))||N[PORTALS[t.from].node];
   addScore(-100,clamp(p.x,70,W-70),clamp(p.z,60,H-60));
-  radio(t.id+(t.outside?" teve a entrada recusada.":" foi recolhido por uma locomotiva de socorro."),"bad");
+  radio([t.outside?"entryRefused":"towed",t.id],"bad");
   removeTrain(t);
   UI.selected=null;
   CAM.follow=false;
   updatePanel();
 }
 
-function cycleLight(){UI.light=(UI.light+1)%3;syncButtons()}
+const toggleSound=()=>setOption("muted",!SETTINGS.muted);
+const cycleFrequency=()=>setOption("freq",((S&&!S.demo?S.freq:SETTINGS.freq)+1)%FREQ.length);
+const togglePause=()=>{if(shiftRunning()&&$("overlay").hidden){UI.paused=!UI.paused;syncButtons()}};
 
 function setQuality(q){
-  UI.quality=q;
   GFX.renderer.setPixelRatio(q?Math.min(1.75,window.devicePixelRatio||1):1);
   GFX.renderer.shadowMap.enabled=!!q;
   GFX.sun.castShadow=!!q;
   GFX.scene.traverse(o=>{if(o.material)o.material.needsUpdate=true});
   resize();
   syncButtons();
+  if(MENU.screen)showScreen(MENU.screen,"quality");
 }
 
 function resize(){
@@ -486,11 +433,10 @@ function bindUI(){
   $("zin").onclick=()=>zoomAt(CAM.width/2,CAM.height/2,1.3);
   $("zout").onclick=()=>zoomAt(CAM.width/2,CAM.height/2,1/1.3);
   $("rot").onclick=()=>{CAM.yaw+=Math.PI/4;applyCamera()};
-  $("pause").onclick=()=>{if(!S.over&&$("overlay").hidden){UI.paused=!UI.paused;syncButtons()}};
-  $("mute").onclick=()=>{UI.muted=!UI.muted;syncButtons()};
-  $("help").onclick=()=>{if(!S.over)showHelp(false)};
-  $("light").onclick=cycleLight;
-  $("gfx").onclick=()=>setQuality(UI.quality?0:1);
+  $("pause").onclick=togglePause;
+  $("mute").onclick=toggleSound;
+  $("freq").onclick=cycleFrequency;
+  $("menu").onclick=openPause;
   $("hold").onclick=actHold;
   $("rev").onclick=actReverse;
   $("route").onclick=actRoute;
@@ -498,9 +444,13 @@ function bindUI(){
   $("tow").onclick=actTow;
   document.querySelectorAll("[data-speed]").forEach(b=>b.onclick=()=>{UI.speed=Number(b.dataset.speed);syncButtons()});
   addEventListener("keydown",ev=>{
-    if(!$("overlay").hidden||ev.ctrlKey||ev.metaKey||ev.altKey)return;
+    if(ev.ctrlKey||ev.metaKey||ev.altKey)return;
     const k=ev.key.toLowerCase();
-    if(k===" "){ev.preventDefault();UI.paused=!UI.paused;syncButtons()}
+    if(!$("overlay").hidden){
+      if(k==="escape"){ev.preventDefault();goBack()}
+      return;
+    }
+    if(k===" "){ev.preventDefault();togglePause()}
     else if(k==="1"||k==="2"||k==="3"){UI.speed=Number(k);syncButtons()}
     else if(k==="tab"){
       if(!S.trains.length)return;
@@ -513,8 +463,8 @@ function bindUI(){
     else if(k==="r")actReverse();
     else if(k==="a")actRoute();
     else if(k==="c")actFollow();
-    else if(k==="m"){UI.muted=!UI.muted;syncButtons()}
-    else if(k==="l")cycleLight();
+    else if(k==="m")toggleSound();
+    else if(k==="l")setOption("light",(SETTINGS.light+1)%3);
     else if(k==="f")overview();
     else if(k==="v")homeView();
     else if(k==="q"){CAM.yaw-=.2;applyCamera()}
@@ -529,7 +479,10 @@ function bindUI(){
       CAM.follow=false;
       applyCamera();
     }
-    else if(k==="escape")selectTrain(null,false);
+    else if(k==="escape"){
+      if(UI.selected)selectTrain(null,false);
+      else openPause();
+    }
   });
   new ResizeObserver(resize).observe($("stage"));
 }

@@ -1,10 +1,12 @@
 "use strict";
 const ACC=36,DEC=62,SHIFT=600,APPROACH=430,ALIGN_RANGE=340,FACING_RANGE=520,UNLOAD_TIME=18;
 const TYPES={
-  px:{name:"Passageiro",code:"PX",cars:4,vmax:90,points:100,budget:100,color:"#2f74d0",need:6},
-  ex:{name:"Expresso",code:"EX",cars:4,vmax:125,points:150,budget:70,color:"#c93a30",need:0},
-  cg:{name:"Carga",code:"CG",cars:7,vmax:66,points:140,budget:140,color:"#e0921f",need:8}
+  px:{code:"PX",cars:4,vmax:90,points:100,budget:100,color:"#2f74d0",need:6},
+  ex:{code:"EX",cars:4,vmax:125,points:150,budget:70,color:"#c93a30",need:0},
+  cg:{code:"CG",cars:7,vmax:66,points:140,budget:140,color:"#e0921f",need:8}
 };
+
+const FREQ=[{id:"low",gap:1.75,base:2,max:5,every:150},{id:"normal",gap:1,base:3,max:8,every:90},{id:"high",gap:.76,base:3,max:9,every:75},{id:"rush",gap:.55,base:5,max:9,every:60}];
 
 const HOOKS={radio(){},beep(){},pop(){},flash(){},crash(){},note(){}};
 let S=null;
@@ -16,11 +18,11 @@ const toNode=el=>el.d>0?E[el.e].b:E[el.e].a;
 const lenOf=tr=>TYPES[tr.type].cars*(TL+TG)-TG;
 const trainById=id=>S.trains.find(t=>t.id===id);
 
-function newState(assist){
+function newState(assist,freq=1){
   const sw={},xing={};
   for(const k in N)if(N[k].sw)sw[k]=0;
   for(const x of CROSSINGS)xing[x.id]={t:0,on:false,hold:0,block:0};
-  return {assist,t:0,score:0,done:0,inc:0,trains:[],sw,sig:{},passing:{},resE:{},resN:{},crane:null,xing,work:null,workWait:WORK_FIRST,next:1,serial:101,spawned:0,over:false,log:[]};
+  return {assist,freq,freqPeak:freq,t:0,score:0,done:0,inc:0,trains:[],sw,sig:{},passing:{},resE:{},resN:{},crane:null,xing,work:null,workWait:WORK_FIRST,next:1,serial:101,spawned:0,over:false,log:[]};
 }
 
 function clockText(t){
@@ -28,8 +30,14 @@ function clockText(t){
   return String(Math.floor(m/60)%24).padStart(2,"0")+":"+String(m%60).padStart(2,"0");
 }
 
-function radio(text,tone){
-  S.log.unshift({at:clockText(S.t),text,tone:tone||""});
+function setFrequency(freq){
+  S.freq=freq;
+  S.freqPeak=Math.max(S.freqPeak,freq);
+  S.next=Math.min(S.next,16*FREQ[freq].gap);
+}
+
+function radio(msg,tone){
+  S.log.unshift({at:clockText(S.t),msg,tone:tone||""});
   if(S.log.length>30)S.log.pop();
   HOOKS.radio();
 }
@@ -119,7 +127,7 @@ function alignAhead(tr){
       if((res&&res.tr!==tr.id)||spans(node,tr)||occupied(common,tr)||facingTraffic(node,tr))return;
       S.sw[node]=1-S.sw[node];
       S.resN[node]={sig:"",tr:tr.id};
-      radio(tr.id+" ajustou o AMV "+N[node].n+" para passar.");
+      radio(["autoSwitch",tr.id,N[node].n]);
       HOOKS.beep("switch");
       nx=common;
     }
@@ -148,44 +156,44 @@ function openSignal(sig){
   const closed=closedReason(sig,r.edges);
   if(closed)return closed;
   if(S.assist){
-    if(r.edges.some(e=>S.resE[e]))return "outra rota aberta usa esse trecho";
-    if(r.edges.some(e=>occupied(e)))return "há um trem na via à frente";
+    if(r.edges.some(e=>S.resE[e]))return ["whyRoute"];
+    if(r.edges.some(e=>occupied(e)))return ["whyTrain"];
     const busy=r.nodes.find(n=>N[n].sw&&(S.resN[n]||spans(n)))||r.flips.find(n=>facingTraffic(n));
-    if(busy)return "o AMV "+N[busy].n+" está em uso";
+    if(busy)return ["whySwitch",N[busy].n];
     for(const e of r.edges)S.resE[e]={sig:sig.id,tr:null};
     for(const n of r.nodes)if(!S.resN[n])S.resN[n]={sig:sig.id,tr:null};
   }
   const turned=[];
   for(const n of r.flips)if(S.assist||(!spans(n)&&!facingTraffic(n))){S.sw[n]=1-S.sw[n];turned.push(N[n].n)}
   S.sig[sig.id]=true;
-  radio("Sinal "+sig.id+" aberto"+(turned.length?" (AMV "+turned.join(" e ")+" ajustado)":"")+".");
+  radio(["opened",sig.id,turned]);
   HOOKS.beep("open");
   return "";
 }
 
 function toggleSignal(sig){
   if(S.passing[sig.id]&&!S.sig[sig.id]){
-    HOOKS.note("Sinal "+sig.id+": o trem está passando, ele fecha sozinho em seguida.");
+    HOOKS.note(["passing",sig.id]);
     return true;
   }
   if(S.sig[sig.id]){
     S.sig[sig.id]=false;
     release(r=>r.sig===sig.id&&!r.tr);
-    radio("Sinal "+sig.id+" fechado.");
+    radio(["closedSig",sig.id]);
     HOOKS.beep("close");
     return true;
   }
   const why=openSignal(sig);
   if(!why)return true;
-  const text="Sinal "+sig.id+" não abriu: "+why+".";
-  HOOKS.note(text);
-  return deny(sig.x,sig.z,text);
+  const msg=["denied",sig.id,why];
+  HOOKS.note(msg);
+  return deny(sig.x,sig.z,msg);
 }
 
 function toggleSwitch(node){
   const n=N[node];
-  if(spans(node))return deny(n.x,n.z,"AMV "+n.n+" ocupado por um trem.");
-  if(S.assist&&S.resN[node])return deny(n.x,n.z,"AMV "+n.n+" travado por uma rota aberta.");
+  if(spans(node))return deny(n.x,n.z,["switchBusy",n.n]);
+  if(S.assist&&S.resN[node])return deny(n.x,n.z,["switchLocked",n.n]);
   S.sw[node]=1-S.sw[node];
   HOOKS.beep("switch");
   return true;
@@ -221,23 +229,23 @@ function addScore(n,x,z){
 
 const pendingJobs=tr=>tr.jobs.filter(j=>!j.done);
 const jobMatches=(j,e)=>j.k==="work"?e.id===j.edge:j.k==="terminal"?e.kind==="terminal":e.kind==="platform"&&e.station===j.st;
-const jobText=j=>j.k==="work"?"fazer manutenção "+inTrack(j.edge):j.k==="terminal"?"descarregar no pátio":"parar na "+(j.st==="central"?"Central":"Estação Jardim");
+const jobText=j=>txt("job",j);
 const needOf=(tr,j)=>j&&j.k==="work"?WORK_TIME:j&&j.k==="terminal"?UNLOAD_TIME:TYPES[tr.type].need;
 
 function exitTrain(tr,key){
   const T=TYPES[tr.type],node=N[PORTALS[key].node];
   if(tr.type==="mt"){
-    radio("Trem de reparos "+tr.id+" deixou a área.");
+    radio(["repairLeft",tr.id]);
     removeTrain(tr);
     return;
   }
   let pts;
-  if(key!==tr.to){pts=-80;radio(tr.id+" saiu para "+PORTALS[key].name+", mas o destino era "+PORTALS[tr.to].name+".","bad");HOOKS.beep("deny")}
-  else if(pendingJobs(tr).length){pts=-60;radio(tr.id+" foi embora sem "+jobText(pendingJobs(tr)[0])+".","bad");HOOKS.beep("deny")}
+  if(key!==tr.to){pts=-80;radio(["wrongExit",tr.id,key,tr.to],"bad");HOOKS.beep("deny")}
+  else if(pendingJobs(tr).length){pts=-60;radio(["missed",tr.id,pendingJobs(tr)[0]],"bad");HOOKS.beep("deny")}
   else{
     pts=tr.left>0?T.points+Math.round(tr.left/2):Math.round(T.points/2);
     S.done++;
-    radio(tr.id+" chegou a "+PORTALS[key].name+(tr.left>0?" no horário.":" com atraso."),"good");
+    radio(["arrived",tr.id,key,tr.left>0],"good");
     HOOKS.beep("good");
   }
   addScore(pts,node.x,node.z);
@@ -306,7 +314,7 @@ function updateCrossings(dt){
     if(st.block>25){
       st.block=0;
       addScore(-15,x.x,x.z);
-      radio("Moradores reclamam: trem parado na passagem da "+x.name+".","bad");
+      radio(["complaint",x.name],"bad");
     }
   }
 }
@@ -347,9 +355,9 @@ function stepTrain(tr,dt){
       if(tr.dwell>=needOf(tr,job)){
         job.done=true;
         tr.dwell=0;
-        if(job.k==="terminal"){S.crane=null;tr.unloaded=true;reverse(tr);radio(tr.id+" teve os containers descarregados e já inverteu o sentido. Aguardando sinal.")}
-        else if(job.k==="work"){S.work=null;radio("Reparos concluídos: "+theTrack(job.edge)+" está liberad"+(fem(job.edge)?"a":"o")+".","good")}
-        else radio(tr.id+" embarque concluído na "+e.name+".");
+        if(job.k==="terminal"){S.crane=null;tr.unloaded=true;reverse(tr);radio(["unloaded",tr.id])}
+        else if(job.k==="work"){S.work=null;radio(["repaired",job.edge],"good")}
+        else radio(["boarded",tr.id,e.id]);
         HOOKS.beep("call");
         return;
       }
@@ -426,7 +434,7 @@ function checkCrashes(){
     a.v=b.v=0;
     S.inc++;
     addScore(-300,hit.x,hit.z);
-    radio("Colisão entre "+a.id+" e "+b.id+"! Via interditada.","bad");
+    radio(["crash",a.id,b.id],"bad");
     HOOKS.crash(hit.x,hit.z);
     HOOKS.beep("crash");
   }
@@ -463,7 +471,7 @@ function spawn(){
   const T=TYPES[type],id=T.code+" "+S.serial++,budget=T.budget+extra;
   S.trains.push({id,type,from,to,jobs,box:jobs.some(j=>j.k==="terminal"),unloaded:false,dwell:0,hold:false,outside:true,flip:false,v:0,s:0,path:[{e:PORTALS[from].entry,d:1,start:0,passed:false}],budget,left:budget,crash:0});
   S.spawned++;
-  radio(id+" pede entrada em "+PORTALS[from].name+" ("+PORTALS[from].sig+"), destino "+PORTALS[to].name+(to===from?" (ida e volta)":"")+(jobs.length?", para "+jobs.map(jobText).join(" e "):"")+".");
+  radio(["request",id,from,to,jobs]);
   HOOKS.beep("call");
   return true;
 }
@@ -473,9 +481,9 @@ function step(dt){
   S.t+=dt;
   if(S.t<SHIFT){
     S.next-=dt;
-    const cap=Math.min(8,3+Math.floor(S.t/90));
+    const f=FREQ[S.freq],cap=Math.min(f.max,f.base+Math.floor(S.t/f.every));
     if(S.next<=0){
-      if(S.trains.filter(t=>t.type!=="mt").length<cap&&spawn())S.next=S.spawned<4?16:Math.max(10,22-S.t/40)+Math.random()*6;
+      if(S.trains.filter(t=>t.type!=="mt").length<cap&&spawn())S.next=(S.spawned<4?16:Math.max(10,22-S.t/40)+Math.random()*6)*f.gap;
       else S.next=2;
     }
   }
@@ -544,22 +552,20 @@ function nextStep(tr){
 
 function goalText(tr){
   const j=pendingJobs(tr)[0];
-  return j?jobText(j):"seguir para "+PORTALS[tr.to].name;
+  return j?jobText(j):txt("head",tr.to);
 }
 
 function adviceFor(tr){
   if(tr.crash)return "";
   if(tr.type==="mt")return "";
   if(tr.outside&&S.sig[PORTALS[tr.from].sig])return "";
-  if(tr.hold)return tr.id+" está segurado. Use Liberar para ele seguir.";
+  if(tr.hold)return txt("held",tr.id);
   const last=tr.path[tr.path.length-1],e=E[last.e];
-  if(tr.dwell>0&&tr.v<1)return tr.id+(e.kind==="terminal"?": o guindaste está descarregando no "+e.name+".":" embarcando na "+e.name+".");
+  if(tr.dwell>0&&tr.v<1)return txt(e.kind==="terminal"?"craneNow":"boardingNow",tr.id,e.id);
   const n=nextStep(tr);
-  if(!n)return plan(tr,true)?tr.id+": para chegar a "+PORTALS[tr.to].name+", inverta o sentido quando ele parar.":"";
-  const turns=n.turns.map(k=>"AMV "+N[k].n);
-  if(turns.length)return tr.id+" precisa "+goalText(tr)+": vire "+turns.join(", ")+(n.signal?" e abra o sinal "+n.signal.id+".":".");
-  if(n.signal)return tr.id+" precisa "+goalText(tr)+": abra o sinal "+n.signal.id+".";
-  return "";
+  if(!n)return plan(tr,true)?txt("reverseHint",tr.id,tr.to):"";
+  if(!n.turns.length&&!n.signal)return "";
+  return txt("advice",tr.id,goalText(tr),n.turns.map(k=>N[k].n),n.signal&&n.signal.id);
 }
 
 function autoRoute(tr,quiet){
@@ -573,7 +579,7 @@ function autoRoute(tr,quiet){
   const last=tr.path[tr.path.length-1];
   if(pendingJobs(tr).some(j=>jobMatches(j,E[last.e])))return false;
   const locked=n.turns.find(k=>S.resN[k]||spans(k));
-  if(locked){if(!quiet)deny(N[locked].x,N[locked].z,"Rota de "+tr.id+": AMV "+N[locked].n+" em uso. Tente daqui a pouco.");return false}
+  if(locked){if(!quiet)deny(N[locked].x,N[locked].z,["routeBusy",tr.id,N[locked].n]);return false}
   if(quiet){
     for(const k of n.turns)S.sw[k]=1-S.sw[k];
     if(!openSignal(n.signal))return true;
@@ -585,18 +591,18 @@ function autoRoute(tr,quiet){
 }
 
 function statusOf(tr){
-  if(tr.crash)return "Acidentado";
-  if(tr.outside)return "Aguardando entrada em "+PORTALS[tr.from].name+" (sinal "+PORTALS[tr.from].sig+")";
-  if(tr.hold)return "Segurado pelo controle";
+  if(tr.crash)return txt("crashed");
+  if(tr.outside)return txt("waitingEntry",tr.from);
+  if(tr.hold)return txt("heldStatus");
   const last=tr.path[tr.path.length-1],e=E[last.e],to=toNode(last);
-  if(tr.type==="mt"&&tr.dwell>0&&tr.v<1)return "Trabalhando "+inTrack(e.id)+" ("+Math.floor(tr.dwell/WORK_TIME*100)+"%)";
-  if(tr.dwell>0&&tr.v<1)return e.kind==="terminal"?"Descarregando no "+e.name+" ("+Math.min(6,Math.floor(tr.dwell/UNLOAD_TIME*6))+" de 6 containers)":"Embarcando na "+e.name;
-  if(e.kind==="terminal"&&S.crane&&S.crane!==tr.id&&pendingJobs(tr).some(j=>j.k==="terminal")&&tr.v<.5)return "Esperando o guindaste";
+  if(tr.type==="mt"&&tr.dwell>0&&tr.v<1)return txt("working",e.id,Math.floor(tr.dwell/WORK_TIME*100));
+  if(tr.dwell>0&&tr.v<1)return e.kind==="terminal"?txt("unloading",e.id,Math.min(6,Math.floor(tr.dwell/UNLOAD_TIME*6))):txt("boarding",e.id);
+  if(e.kind==="terminal"&&S.crane&&S.crane!==tr.id&&pendingJobs(tr).some(j=>j.k==="terminal")&&tr.v<.5)return txt("waitCrane");
   const work=tr.type==="mt"&&pendingJobs(tr)[0];
-  if(tr.v>.5)return work?"Em movimento, "+toTrack(work.edge):e.name?"Passando por "+e.name:"Em movimento";
+  if(tr.v>.5)return work?txt("heading",work.edge):e.name?txt("passingBy",e.id):txt("moving");
   const sig=SIG_AT[last.e+":"+to];
-  if(sig&&!last.passed&&!S.sig[sig.id])return "Aguardando no sinal "+sig.id;
-  if(N[to].sw&&nextEdge(to,last.e)==="blocked")return "Esperando o AMV "+N[to].n+" liberar";
-  if(reach(tr,120).some(h=>!crossingSafe(h.c)))return "Esperando a cancela fechar";
-  return "Parado";
+  if(sig&&!last.passed&&!S.sig[sig.id])return txt("atSignal",sig.id);
+  if(N[to].sw&&nextEdge(to,last.e)==="blocked")return txt("waitSwitch",N[to].n);
+  if(reach(tr,120).some(h=>!crossingSafe(h.c)))return txt("waitGate");
+  return txt("stopped");
 }

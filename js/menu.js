@@ -1,0 +1,284 @@
+"use strict";
+const SETTINGS={lang:"",freq:1,muted:false,light:0,quality:1,assist:true};
+const MENU={screen:"",parent:"title",camera:null,sway:0,think:0};
+const SETTINGS_KEY="machino-settings";
+const STILL=typeof matchMedia==="function"?matchMedia("(prefers-reduced-motion: reduce)"):{matches:false};
+
+function loadSettings(){
+  try{
+    const saved=JSON.parse(localStorage.getItem(SETTINGS_KEY)||"{}");
+    for(const k in SETTINGS)if(typeof saved[k]===typeof SETTINGS[k])SETTINGS[k]=saved[k];
+  }catch(e){}
+  if(!LANGS[SETTINGS.lang])SETTINGS.lang=/^pt/i.test(navigator.language||"pt")?"pt":"en";
+  if(!FREQ[SETTINGS.freq])SETTINGS.freq=1;
+  if(![0,1,2].includes(SETTINGS.light))SETTINGS.light=0;
+  if(![0,1].includes(SETTINGS.quality))SETTINGS.quality=1;
+  LANG=SETTINGS.lang;
+}
+
+function saveSettings(){
+  try{localStorage.setItem(SETTINGS_KEY,JSON.stringify(SETTINGS))}catch(e){}
+}
+
+function setOption(key,value){
+  SETTINGS[key]=value;
+  saveSettings();
+  if(key==="lang"){LANG=value;applyLanguage()}
+  else if(key==="quality")setQuality(value);
+  else{
+    if(key==="freq"&&S&&!S.over&&MENU.screen!=="setup")setFrequency(value);
+    syncButtons();
+    if(MENU.screen)showScreen(MENU.screen,key);
+  }
+}
+
+function record(assist,freq,value){
+  const key="machino-recorde-"+(assist?"assistido":"operador")+(freq===1?"":"-"+FREQ[freq].id);
+  try{
+    const old=Number(localStorage.getItem(key)||0);
+    if(value!==undefined&&value>old)localStorage.setItem(key,String(value));
+    return Math.max(old,value||0);
+  }catch(e){return value||0}
+}
+
+function dom(tag,attrs,...children){
+  const node=document.createElement(tag);
+  for(const k in attrs){
+    if(k==="onclick")node.onclick=attrs[k];
+    else node.setAttribute(k,attrs[k]);
+  }
+  node.append(...children.filter(c=>c!==null&&c!==undefined&&c!==""));
+  return node;
+}
+
+const action=(label,onclick,cls)=>dom("button",{type:"button",class:cls||"",onclick},label);
+
+function choices(key,label,options,note){
+  const group=dom("div",{class:"seg",role:"group","aria-label":label});
+  for(const [value,text] of options)group.append(dom("button",{type:"button","aria-pressed":String(SETTINGS[key]===value),onclick:()=>setOption(key,value)},text));
+  return dom("div",{class:"field","data-key":key},dom("span",{class:"label"},label),group,note?dom("p",{class:"note"},note):null);
+}
+
+const frequencyChoices=()=>choices("freq",txt("frequency"),txt("freqNames").map((name,i)=>[i,name]),txt("freqNotes")[SETTINGS.freq]);
+const languageChoices=()=>choices("lang",txt("language"),[["pt","Português"],["en","English"]]);
+const shiftRunning=()=>!!S&&!!S.live&&!S.over;
+
+const SCREENS={
+  title(){
+    const list=dom("nav",{class:"menulist"});
+    if(shiftRunning())list.append(action(txt("continueShift"),resumeShift,"primary"),action(txt("newShift"),()=>showScreen("setup")));
+    else list.append(action(txt("play"),()=>showScreen("setup"),"primary"));
+    list.append(action(txt("settings"),()=>showScreen("settings")),action(txt("howTo"),()=>showScreen("help")));
+    const foot=dom("div",{class:"herofoot"},languageChoices(),dom("span",{},$("version").textContent));
+    return [dom("img",{class:"logo",src:"assets/logo.svg",alt:"Machino",width:"620",height:"300"}),dom("p",{class:"tagline"},txt("tagline")),list,foot];
+  },
+  setup(){
+    return [
+      dom("h1",{},txt("newShift")),
+      choices("assist",txt("mode"),[[true,txt("modeNames")[1]],[false,txt("modeNames")[0]]],txt("modeNotes")[SETTINGS.assist?1:0]),
+      frequencyChoices(),
+      dom("p",{class:"best"},txt("best",record(SETTINGS.assist,SETTINGS.freq))),
+      shiftRunning()?dom("p",{class:"warning"},txt("discard")):null,
+      dom("div",{class:"row actions"},action(txt("back"),goBack),action(txt("start"),beginShift,"primary"))
+    ];
+  },
+  settings(){
+    return [
+      dom("h1",{},txt("settings")),
+      languageChoices(),
+      frequencyChoices(),
+      choices("muted",txt("sound"),[[false,txt("on")],[true,txt("off")]]),
+      choices("light",txt("lighting"),txt("lightNames").map((name,i)=>[i,name])),
+      choices("quality",txt("graphics"),[[1,txt("graphicsNames")[1]],[0,txt("graphicsNames")[0]]]),
+      dom("div",{class:"row actions"},action(txt("back"),goBack,"primary"))
+    ];
+  },
+  help(){
+    const items=dom("ol",{});
+    for(const [name,text] of txt("helpItems"))items.append(dom("li",{},dom("b",{},name+": "),text));
+    return [
+      dom("h1",{},txt("howTo")),
+      dom("p",{},txt("helpIntro")),
+      items,
+      dom("p",{},txt("helpKeys")),
+      dom("div",{class:"row actions"},action(txt("back"),goBack,"primary"))
+    ];
+  },
+  pause(){
+    return [
+      dom("h1",{},txt("paused")),
+      dom("nav",{class:"menulist"},
+        action(txt("resume"),resumeShift,"primary"),
+        action(txt("settings"),()=>showScreen("settings")),
+        action(txt("howTo"),()=>showScreen("help")),
+        action(txt("mainMenu"),openTitle))
+    ];
+  },
+  end(){
+    const closed=S.inc>=3,table=dom("table",{});
+    for(const [name,value] of [[txt("score"),S.score],[txt("endDelivered"),S.done],[txt("incidents"),S.inc],[txt("endBest",S.assist,S.freqPeak),record(S.assist,S.freqPeak)]])
+      table.append(dom("tr",{},dom("td",{},name),dom("td",{},String(value))));
+    return [
+      dom("h1",{},txt(closed?"endStopped":"endDone")),
+      dom("p",{},txt(closed?"endStoppedText":"endDoneText")),
+      table,
+      dom("div",{class:"row actions"},action(txt("mainMenu"),openTitle),action(txt("newShift"),()=>{MENU.parent="title";openTitle();showScreen("setup")},"primary"))
+    ];
+  }
+};
+
+function showScreen(name,keep){
+  const overlay=$("overlay"),box=$("screen");
+  const scroll=MENU.screen===name?overlay.scrollTop:0;
+  MENU.screen=name;
+  box.className=name==="title"?"hero":"card";
+  box.textContent="";
+  box.append(...SCREENS[name]().filter(Boolean));
+  overlay.dataset.screen=name;
+  overlay.hidden=false;
+  overlay.scrollTop=scroll;
+  setBackdrop(MENU.parent==="title"&&name!=="end");
+  const target=keep&&box.querySelector('[data-key="'+keep+'"] [aria-pressed="true"]')||box.querySelector(".primary")||box.querySelector("button");
+  if(target)target.focus({preventScroll:true});
+}
+
+function setBackdrop(on){
+  const app=$("app");
+  if(app.classList.contains("backdrop")===on)return;
+  app.classList.toggle("backdrop",on);
+  resize();
+  if(on)titleCamera();
+}
+
+function closeMenu(){
+  MENU.screen="";
+  $("overlay").hidden=true;
+  setBackdrop(false);
+}
+
+function goBack(){
+  if(MENU.screen==="setup"&&shiftRunning()){
+    SETTINGS.freq=S.freq;
+    SETTINGS.assist=S.assist;
+    saveSettings();
+  }
+  if(MENU.screen==="pause")resumeShift();
+  else if(MENU.screen==="title"||MENU.screen==="end")return;
+  else if(MENU.parent==="pause")showScreen("pause");
+  else showScreen("title");
+}
+
+function titleCamera(){
+  const aspect=CAM.width/CAM.height,t=Math.tan(GFX.camera.fov*Math.PI/360);
+  MENU.sway=0;
+  Object.assign(CAM,{x:1900,z:1180,yaw:0,el:.74,follow:false});
+  CAM.dist=clamp((aspect<1?700:1800)/(2*t*aspect),900,2000);
+  applyCamera();
+}
+
+function swayCamera(dt){
+  if(!$("app").classList.contains("backdrop")||STILL.matches)return;
+  MENU.sway+=dt;
+  CAM.yaw=Math.sin(MENU.sway*.06)*.55;
+}
+
+function wakeAudio(){
+  if(UI.audio){if(UI.audio.state==="suspended")UI.audio.resume();return}
+  try{UI.audio=new AudioContext()}catch(e){UI.audio=null}
+}
+
+function openTitle(){
+  UI.paused=true;
+  UI.attract=true;
+  if(shiftRunning()){
+    if(!MENU.camera)MENU.camera={x:CAM.x,z:CAM.z,dist:CAM.dist,yaw:CAM.yaw,el:CAM.el,follow:CAM.follow};
+  }else if(!S.demo)startDemo();
+  MENU.parent="title";
+  showScreen("title");
+  syncButtons();
+}
+
+function openPause(){
+  if(MENU.screen||!shiftRunning())return;
+  UI.paused=true;
+  UI.attract=false;
+  MENU.parent="pause";
+  showScreen("pause");
+  syncButtons();
+}
+
+function resumeShift(){
+  wakeAudio();
+  closeMenu();
+  if(MENU.camera){
+    Object.assign(CAM,MENU.camera);
+    MENU.camera=null;
+    applyCamera();
+  }
+  UI.paused=false;
+  UI.attract=false;
+  updatePanel();
+  syncButtons();
+}
+
+function resetWorld(){
+  resetRescue();
+  resetPolice();
+  UI.note=null;
+  UI.selected=null;
+  CAM.follow=false;
+  for(const p of UI.pops)p.el.remove();
+  UI.pops=[];
+  for(const [,row] of UI.rows)row.li.remove();
+  UI.rows.clear();
+  drawLog();
+  updatePanel();
+}
+
+function startShift(assist){
+  S=newState(assist,SETTINGS.freq);
+  S.live=true;
+  resetWorld();
+}
+
+function beginShift(){
+  wakeAudio();
+  startShift(SETTINGS.assist);
+  MENU.camera=null;
+  closeMenu();
+  homeView();
+  UI.paused=false;
+  UI.attract=false;
+  syncButtons();
+}
+
+function demoTick(dt){
+  stepTraffic(dt);
+  step(dt);
+  stepRescue(dt);
+  stepPolice(dt);
+  updatePriority();
+  MENU.think-=dt;
+  if(MENU.think<=0){
+    MENU.think=.5;
+    for(const tr of [...S.trains])autoRoute(tr,true);
+  }
+}
+
+function startDemo(){
+  S=newState(true,Math.max(1,SETTINGS.freq));
+  S.demo=true;
+  resetWorld();
+  for(let i=0;i<750&&!S.over;i++)demoTick(1/15);
+}
+
+function endShift(){
+  resetRescue();
+  resetPolice();
+  UI.paused=true;
+  UI.attract=true;
+  record(S.assist,S.freqPeak,S.score);
+  MENU.parent="pause";
+  showScreen("end");
+  syncButtons();
+}
