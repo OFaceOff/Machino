@@ -6,7 +6,7 @@ function setText(node,text){if(node.textContent!==text)node.textContent=text}
 
 function beep(kind){
   if(SETTINGS.muted||!UI.audio||S.demo)return;
-  const notes={switch:[[180,0,.05,"square"]],open:[[520,0,.08],[780,.08,.1]],close:[[520,0,.08],[360,.08,.1]],deny:[[140,0,.18,"sawtooth"]],call:[[660,0,.12],[880,.14,.16]],good:[[523,0,.09],[659,.09,.09],[784,.18,.18]],crash:[[90,0,.6,"sawtooth"],[60,.1,.7,"square"]],bell:[[1180,0,.16,"triangle",.035],[1560,0,.1,"sine",.02]],siren:[[740,0,.24,"triangle",.045],[560,.26,.24,"triangle",.045]]}[kind];
+  const notes={switch:[[180,0,.05,"square"]],open:[[520,0,.08],[780,.08,.1]],close:[[520,0,.08],[360,.08,.1]],deny:[[140,0,.18,"sawtooth"]],call:[[660,0,.12],[880,.14,.16]],good:[[523,0,.09],[659,.09,.09],[784,.18,.18]],crash:[[90,0,.6,"sawtooth"],[60,.1,.7,"square"]],bell:[[1180,0,.16,"triangle",.035],[1560,0,.1,"sine",.02]]}[kind];
   for(const [f,at,dur,type,vol] of notes){
     const o=UI.audio.createOscillator(),g=UI.audio.createGain(),t=UI.audio.currentTime+at;
     o.type=type||"sine";

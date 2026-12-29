@@ -1,5 +1,5 @@
 "use strict";
-const LOOP={last:0,acc:0,panel:0,mini:0,bell:0,siren:0,time:0};
+const LOOP={last:0,acc:0,panel:0,mini:0,bell:0,time:0};
 
 function advance(dt){
   if(!UI.paused&&!S.over){
@@ -51,22 +51,11 @@ function updateView(dt){
     LOOP.bell=.6;
     beep("bell");
   }
-  LOOP.siren-=dt;
-  if(!UI.paused&&LOOP.siren<=0&&CAM.dist<1500&&sirenUnits().some(u=>Math.hypot(u.x-CAM.x,u.z-CAM.z)<420)){
-    LOOP.siren=1.1;
-    beep("siren");
-  }
+  SFX.update(dt);
   LOOP.mini-=dt;
   if(LOOP.mini<=0){LOOP.mini=.08;drawMinimap()}
   LOOP.panel-=dt;
   if(LOOP.panel<=0){LOOP.panel=.2;updatePanel()}
-}
-
-function sirenUnits(){
-  const out=[],run=RESCUE.run,cop=POLICE.run;
-  if(run&&run.phase==="go")out.push(run.unit);
-  if(cop&&(cop.phase==="chase"||cop.type==="robbery"&&cop.phase==="go"))out.push(POLICE.units.police);
-  return out;
 }
 
 function frame(now){
