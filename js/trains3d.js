@@ -27,7 +27,9 @@ function carModel(type,role,variant){
     face([c,g,i,d],body);
     face([f,a,e,j],body);
   };
-  if(type==="px"){
+  if(type==="mt"){
+    repairCar(b,lit,role);
+  }else if(type==="px"){
     const body="#e9ebee",stripe="#2f74d0";
     const lead=role==="head",tail=role==="tail";
     const x0=tail?-L/2+7:-L/2,x1=lead?L/2-7:L/2;

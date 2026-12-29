@@ -9,6 +9,8 @@ function advance(dt){
       stepTraffic(1/60);
       step(1/60);
       stepRescue(1/60);
+      stepPolice(1/60);
+      updatePriority();
       LOOP.acc-=1/60;
       n++;
     }
@@ -36,6 +38,8 @@ function updateView(dt){
   updateTrains(UI.selected);
   updateCrane(moving?dt:0);
   updateRescue(LOOP.time,moving?dt:0);
+  updatePoliceView(LOOP.time);
+  updateWorks(LOOP.time);
   updateRailView(LOOP.time,UI.selected);
   updateLabels(moving?dt:0);
   LOOP.bell-=dt;
@@ -44,8 +48,7 @@ function updateView(dt){
     beep("bell");
   }
   LOOP.siren-=dt;
-  const unit=RESCUE.run&&RESCUE.run.unit;
-  if(!UI.paused&&LOOP.siren<=0&&unit&&RESCUE.run.phase==="go"&&CAM.dist<1500&&Math.hypot(unit.x-CAM.x,unit.z-CAM.z)<420){
+  if(!UI.paused&&LOOP.siren<=0&&CAM.dist<1500&&sirenUnits().some(u=>Math.hypot(u.x-CAM.x,u.z-CAM.z)<420)){
     LOOP.siren=1.1;
     beep("siren");
   }
@@ -53,6 +56,13 @@ function updateView(dt){
   if(LOOP.mini<=0){LOOP.mini=.08;drawMinimap()}
   LOOP.panel-=dt;
   if(LOOP.panel<=0){LOOP.panel=.2;updatePanel()}
+}
+
+function sirenUnits(){
+  const out=[],run=RESCUE.run,cop=POLICE.run;
+  if(run&&run.phase==="go")out.push(run.unit);
+  if(cop&&(cop.phase==="chase"||cop.type==="robbery"&&cop.phase==="go"))out.push(POLICE.units.police);
+  return out;
 }
 
 function frame(now){
@@ -73,9 +83,9 @@ function fail(text){
 function boot(data){
   if(!window.THREE)return fail("Não foi possível carregar a biblioteca 3D (vendor/three.min.js). Confira se a pasta vendor está junto do index.html.");
   try{setupGraphics($("map"))}catch(e){return fail("Este navegador não conseguiu iniciar o 3D (WebGL). Ative a aceleração de hardware ou tente outro navegador.")}
-  const saved=data&&data.v===3&&data.S;
+  const saved=data&&data.v===4&&data.S;
   S=saved||newState(true);
-  window.claude?.hot?.snapshot?.(()=>({S,v:3}));
+  window.claude?.hot?.snapshot?.(()=>({S,v:4}));
   buildCity();
   buildTracks();
   buildRouteMarks();
@@ -86,6 +96,9 @@ function boot(data){
   buildCrane();
   buildRescue();
   resetRescue();
+  buildWorks();
+  buildPolice();
+  resetPolice();
   buildMarks();
   buildMinimap();
   bindUI();

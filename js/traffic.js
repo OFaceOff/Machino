@@ -3,8 +3,8 @@ const ROADS={nodes:new Map(),lanes:[],segs:[]};
 const CAR_KINDS=[{k:"car",len:19,v:62},{k:"car",len:19,v:56},{k:"car",len:19,v:68},{k:"truck",len:30,v:48},{k:"bus",len:40,v:46}];
 const CAR_COLORS=["#d8403a","#2f6fd6","#e9e9e4","#2f9d62","#e6b52c","#8c8f96","#33383f","#19a0a8","#c9732f","#7a4fb5"];
 const cars=[],turners=[],walkers=[];
-const PRIORITY={on:false,x:0,z:0,park:null};
-const nearPriority=(x,z,r)=>PRIORITY.on&&(x-PRIORITY.x)**2+(z-PRIORITY.z)**2<r*r;
+const PRIORITY={spots:[],parks:[],check:null};
+const nearPriority=(x,z,r)=>PRIORITY.spots.some(p=>(x-p.x)**2+(z-p.z)**2<r*r);
 let trafficClock=0;
 
 function roadNode(x,z){
@@ -146,14 +146,29 @@ function carTarget(car,lane,index,t){
   }
   car.yield=nearPriority(car.x,car.z,135)&&!lane.xings.some(x=>car.s>x.s0-12&&car.s-car.len<x.s1+12);
   if(car.yield)stop=Math.min(stop,6);
-  return stop;
+  return Math.min(stop,checkStop(car,lane));
+}
+
+function checkStop(car,lane){
+  const c=PRIORITY.check;
+  car.held=false;
+  if(!c||car.checked===c.id||lane.dir!=="h"||lane.dx!==c.dx||Math.abs(lane.z0-c.z)>4)return Infinity;
+  const gap=(c.x-lane.x0-lane.dx*car.s)*lane.dx;
+  if(gap<-3||gap>150)return Infinity;
+  car.held=true;
+  return Math.max(0,gap);
 }
 
 function dodgeOffset(car){
-  const p=PRIORITY.park,l=car.lane;
-  if(!p||l.dir!=="h"||l.dx!==p.dx||Math.abs(l.z0-p.z)>12)return 0;
-  const gap=Math.abs(car.x-p.x)-p.half-car.len/2-4;
-  return 5.5*Math.max(0,Math.min(1,1-gap/30));
+  const l=car.lane;
+  let out=0;
+  for(const p of PRIORITY.parks){
+    if(l.dir!=="h"||l.dx!==p.dx||Math.abs(l.z0-p.z)>12)continue;
+    const gap=Math.abs(car.x-p.x)-p.half-car.len/2-4;
+    const side=p.side*Math.max(0,Math.min(1,1-gap/30));
+    if(Math.abs(side)>Math.abs(out))out=side;
+  }
+  return out;
 }
 
 function stepCars(dt){
@@ -168,7 +183,11 @@ function stepCars(dt){
       const move=Math.min(car.v*dt,stop);
       car.s+=move;
       if(stop<.3)car.v=0;
-      car.still=car.v<1&&!car.waitX&&!car.yield?car.still+dt:0;
+      car.still=car.v<1&&!car.waitX&&!car.yield&&!car.held?car.still+dt:0;
+      if(car.held&&car.v<1&&stop<4){
+        car.checking=(car.checking||0)+dt;
+        if(car.checking>1.6){car.checked=PRIORITY.check.id;car.checking=0}
+      }
       car.pull=Math.max(0,Math.min(1,(car.pull||0)+(car.yield?dt*2.5:-dt*1.5)));
     }
     const front=lane.cars[0];

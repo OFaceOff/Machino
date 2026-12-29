@@ -44,13 +44,13 @@ function onStreet(x,z,pad){
 
 const RESERVED=[
   [1430,955,2620,1426],[2700,200,2960,900],[2480,1496,3520,1764],[3150,2112,3510,2288],
-  [696,476,924,664],[1366,476,1624,664],[1696,1836,2024,2044],[996,1836,1294,2044],[1700,925,2020,1030],[1440,1662,1552,1766],[1802,546,1920,666]
+  [696,476,924,664],[1366,476,1624,664],[1696,1836,2024,2044],[996,1836,1294,2044],[1700,925,2020,1030],[1440,1662,1552,1766],[1802,546,1920,666],[1440,1952,1552,2046]
 ];
 const reserved=(x0,z0,x1,z1)=>RESERVED.some(r=>x0<r[2]&&x1>r[0]&&z0<r[3]&&z1>r[1]);
 
-const CITY={trees:[],lamps:[],crowds:[],parkSpots:[],houses:[]};
+const CITY={trees:[],lamps:[],crowds:[],parkSpots:[],houses:[],shops:[]};
 
-const SIGNS=[["PADARIA PÃO QUENTE","#8c3b22"],["FARMÁCIA VIDA","#1f7a4a"],["MERCADO BOA HORA","#c0392b"],["CAFÉ DA ESTAÇÃO","#4a2f1f"],["DISCOS & CIA","#2c3e70"],["LIVRARIA TRILHOS","#5b3a78"],["LANCHONETE DO ZÉ","#d2691e"],["FLORICULTURA","#2e7d5b"],["SORVETERIA POLAR","#1f6f9a"],["BARBEARIA NAVALHA","#333a45"],["PAPELARIA SOL","#b8860b"],["AÇOUGUE CENTRAL","#99261f"],["PET SHOP AMIGO","#0f766e"],["PIZZARIA FORNALHA","#a5331d"],["BANCA DO VALE","#3d5a2a"],["HOTEL MIRANTE","#23395b"],["CENTRAL DO VALE","#1c2733"],["ESTAÇÃO JARDIM","#1c2733"],["PORTO NOVO CARGAS","#14505c"],["OFICINA DO TREM","#5a4a3a"],["BOMBEIROS","#a5261d"],["HOSPITAL DO VALE","#1d5f8a"]];
+const SIGNS=[["PADARIA PÃO QUENTE","#8c3b22"],["FARMÁCIA VIDA","#1f7a4a"],["MERCADO BOA HORA","#c0392b"],["CAFÉ DA ESTAÇÃO","#4a2f1f"],["DISCOS & CIA","#2c3e70"],["LIVRARIA TRILHOS","#5b3a78"],["LANCHONETE DO ZÉ","#d2691e"],["FLORICULTURA","#2e7d5b"],["SORVETERIA POLAR","#1f6f9a"],["BARBEARIA NAVALHA","#333a45"],["PAPELARIA SOL","#b8860b"],["AÇOUGUE CENTRAL","#99261f"],["PET SHOP AMIGO","#0f766e"],["PIZZARIA FORNALHA","#a5331d"],["BANCA DO VALE","#3d5a2a"],["HOTEL MIRANTE","#23395b"],["CENTRAL DO VALE","#1c2733"],["ESTAÇÃO JARDIM","#1c2733"],["PORTO NOVO CARGAS","#14505c"],["OFICINA DO TREM","#5a4a3a"],["BOMBEIROS","#a5261d"],["HOSPITAL DO VALE","#1d5f8a"],["DELEGACIA","#1b3a6b"]];
 const SIGN_HEIGHT=Math.ceil(SIGNS.length/2)*64;
 let signAtlas=null;
 
@@ -152,6 +152,7 @@ function block(x,z,w,d,face,floors,color){
     const pa=[x-aw/2,y,z0],pb=[x+aw/2,y,z0],pc=[x+aw/2,y-3.5,z0+nz*8],pd=[x-aw/2,y-3.5,z0+nz*8];
     s.face(nz>0?[pd,pc,pb,pa]:[pa,pb,pc,pd],color2);
     signQuad(layer.signs,sign,x,18,z0,Math.min(aw,52),7.5,0,nz);
+    CITY.shops.push({x,z:z0,face:nz,name:SIGNS[sign][0]});
   }
 }
 
@@ -510,6 +511,17 @@ function buildServices(){
   s.box(1860,44,588,26,1,26,"#ffffff");
   s.box(1860,45,588,20,.6,6,"#d8322a");
   s.box(1860,45,588,6,.6,20,"#d8322a");
+
+  bay(1495,2019,44,27);
+  s.box(1495,0,1994,92,30,50,"#d9dde3",0,"#3c5f94");
+  s.box(1495,22,1994,93,6,51,"#1f4b86");
+  const post=faces(1495,1994,92,50)[0];
+  windowsOn(1495,1994,92,50,4,1,12,{frame:"#f2f4f6",gap:18,ww:8,wh:8});
+  wallQuad(s,post,0,0,20,16,"#1c2c40",1);
+  roofSign(layer.signs,22,1495,30.6,1994,66,13);
+  signQuad(layer.signs,22,1495,25,2020.4,52,7.5,0,1);
+  s.box(1530,30,1980,2,22,2,"#59616a");
+  s.box(1530,52,1980,5,4,5,"#c3342b");
 }
 
 function buildParks(){

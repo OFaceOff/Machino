@@ -1,7 +1,9 @@
 "use strict";
 const BASES={
   fire:{x:1495,z:1745,street:1800,half:19,speed:118},
-  ambulance:{x:1860,z:648,street:700,half:15,speed:128}
+  ambulance:{x:1860,z:648,street:700,half:15,speed:128},
+  police:{x:1495,z:2036,street:2080,half:12,speed:132},
+  suspect:{x:0,z:0,street:0,half:10,speed:120}
 };
 const RESCUE={units:{},run:null,wait:15,turn:0};
 const CURB_OFFSET=2;
@@ -16,8 +18,6 @@ function resetRescue(){
   RESCUE.run=null;
   RESCUE.wait=15;
   RESCUE.turn=0;
-  PRIORITY.on=false;
-  PRIORITY.park=null;
 }
 
 function frontStreet(x,z,face){
@@ -152,8 +152,6 @@ function startRescue(kind,site){
   if(!route)return false;
   Object.assign(unit,{route,d:0,v:0,moving:false,crew:[]});
   RESCUE.run={kind,site,unit,phase:"alarm",t:0,heat:kind==="fire"?.25:0,age:0};
-  radio(kind==="fire"?"Incêndio na "+site.name+"! Os bombeiros estão saindo.":"Chamado na "+site.name+": uma pessoa passou mal. A ambulância está saindo.",kind==="fire"?"bad":"warn");
-  HOOKS.beep(kind==="fire"?"siren":"call");
   return true;
 }
 
@@ -193,17 +191,21 @@ function driveUnit(unit,dt){
   unit.d+=move;
   if(limit<.3)unit.v=0;
   unit.moving=move>.01;
+  placeUnit(unit);
+  return unit.d>=route.len-.3;
+}
+
+function placeUnit(unit){
+  const route=unit.route;
   const p=pointAt(route,unit.d),ahead=pointAt(route,Math.min(route.len,unit.d+10)),back=pointAt(route,Math.max(0,unit.d-10));
   unit.x=p.x;
   unit.z=p.z;
   unit.a=Math.atan2(ahead.z-back.z,ahead.x-back.x);
-  return unit.d>=route.len-.3;
 }
 
 function stepRescue(dt){
   const run=RESCUE.run;
   if(!run){
-    PRIORITY.on=false;
     if(S.t>=SHIFT)return;
     RESCUE.wait-=dt;
     if(RESCUE.wait<=0){
@@ -224,7 +226,6 @@ function stepRescue(dt){
       unit.moving=false;
       crewPlan(run);
       setPhase(run,"deploy");
-      radio(fire?"Bombeiros no local: combatendo o fogo na "+site.name+".":"Paramédicos atendendo na "+site.name+".");
     }
   }else if(run.phase==="deploy"){
     moveCrew(unit,run.t/3);
@@ -234,7 +235,6 @@ function stepRescue(dt){
     if(run.t>=(fire?12:5)){
       run.heat=0;
       setPhase(run,"pack");
-      radio(fire?"Fogo apagado na "+site.name+". Os bombeiros vão voltar.":"Paciente embarcando para o Hospital do Vale.","good");
     }
   }else if(run.phase==="pack"){
     moveCrew(unit,1-run.t/3);
@@ -249,30 +249,32 @@ function stepRescue(dt){
       Object.assign(unit,parkUnit(kind));
       RESCUE.run=null;
       RESCUE.wait=28+Math.random()*30;
-      radio(fire?"Caminhão dos bombeiros de volta ao quartel.":"Ambulância de volta, paciente no hospital.","good");
     }
   }
-  PRIORITY.on=!!RESCUE.run&&(run.phase==="go"||run.phase==="back");
-  PRIORITY.x=unit.x;
-  PRIORITY.z=unit.z;
-  const parked=!!RESCUE.run&&(run.phase==="deploy"||run.phase==="work"||run.phase==="pack");
-  PRIORITY.park=parked?{x:unit.x,z:unit.z,dx:Math.cos(unit.a)>0?1:-1,half:BASES[kind].half}:null;
 }
 
-function rescueText(){
+function activeUnits(){
+  return [...Object.values(RESCUE.units),...Object.values(POLICE.units)];
+}
+
+function updatePriority(){
+  const spots=[],parks=[];
   const run=RESCUE.run;
-  if(!run)return "";
-  const what=run.kind==="fire"?"Incêndio na "+run.site.name:"Ambulância: "+run.site.name;
-  const fire=run.kind==="fire";
-  const state={alarm:"saindo",go:"a caminho",deploy:"chegou",work:fire?"apagando o fogo":"em atendimento",pack:fire?"recolhendo":"embarcando o paciente",back:"voltando"}[run.phase];
-  if((run.phase==="go"||run.phase==="back")&&!run.unit.moving&&run.unit.v<1&&run.unit.d>1)return what+" · parado na cancela";
-  return what+" · "+state;
+  if(run){
+    const unit=run.unit;
+    if(run.phase==="go"||run.phase==="back")spots.push({x:unit.x,z:unit.z});
+    else if(run.phase!=="alarm")parks.push({x:unit.x,z:unit.z,dx:Math.cos(unit.a)>0?1:-1,half:BASES[run.kind].half,side:5.5});
+  }
+  PRIORITY.check=null;
+  policePriority(spots,parks);
+  PRIORITY.spots=spots;
+  PRIORITY.parks=parks;
 }
 
 function countRescue(inside){
-  for(const kind in RESCUE.units){
-    const u=RESCUE.units[kind],half=BASES[kind].half;
-    if(!u.route)continue;
+  for(const u of activeUnits()){
+    const half=BASES[u.kind].half;
+    if(!u.route||u.hidden)continue;
     for(const x of u.route.xings)if(u.d+half>x.d0&&u.d-half<x.d1)inside[x.c]=(inside[x.c]||0)+1;
   }
 }
