@@ -7,11 +7,12 @@ function buildTrainView(tr){
     GFX.trainGlass=litMaterial("#5b83a8","#ffd27a");
     GFX.trainEdge=new THREE.LineBasicMaterial({color:"#141519",transparent:true,opacity:0});
   }
-  const n=TYPES[tr.type].cars,group=new THREE.Group(),cars3d=[];
+  const n=carsOf(tr),group=new THREE.Group(),cars3d=[];
+  const extras=tr.type==="bb"?{digits:[],figures:[],rods:[],forward:true,smoke:makeSmoke(group)}:null;
   const seedNo=Number(tr.id.split(" ")[1]),boxes=tr.box?[]:null;
   for(let i=0;i<n;i++){
-    const role=i===0?"head":boxes?"flat":i===n-1&&tr.type!=="cg"?"tail":"mid";
-    const variant=tr.type==="cg"&&role==="mid"?(seedNo*7+i*5)%3+(seedNo%2?0:3):tr.type==="ex"&&i===1?1:0;
+    const role=extras?["head","rear","tender"][i]||"digit":i===0?"head":boxes?"flat":i===n-1&&tr.type!=="cg"?"tail":"mid";
+    const variant=tr.type==="px"?tr.livery||0:tr.type==="cg"&&role==="mid"?(seedNo*7+i*5)%3+(seedNo%2?0:3):tr.type==="ex"&&i===1?1:0;
     const model=carModel(tr.type,role,variant);
     const car=new THREE.Group();
     const body=new THREE.Mesh(model.body,GFX.solid);
@@ -26,6 +27,8 @@ function buildTrainView(tr){
       load.receiveShadow=true;
       car.add(load);
     }
+    if(model.glow)car.add(new THREE.Mesh(model.glow,GFX.basic));
+    if(extras)dressSteamCar(car,role,extras);
     if(role==="flat"){
       const color=BOX_COLORS[(seedNo*3+i*5)%BOX_COLORS.length];
       const mesh=containerMesh(color);
@@ -48,7 +51,7 @@ function buildTrainView(tr){
   ring.visible=false;
   group.add(ring);
   GFX.scene.add(group);
-  return {group,cars:cars3d,boxes,beam,ring,head:null};
+  return {group,cars:cars3d,boxes,extras,beam,ring,head:null};
 }
 
 function disposeTrainView(v){
@@ -57,6 +60,7 @@ function disposeTrainView(v){
   v.beam.geometry.dispose();
   v.ring.material.dispose();
   v.ring.geometry.dispose();
+  if(v.extras)for(const puff of v.extras.smoke.puffs)puff.mesh.material.dispose();
 }
 
 function trainPose(tr,i){
@@ -89,6 +93,11 @@ function updateTrains(selected){
       model.rotation.y=-p.a+(tr.flip?Math.PI:0);
       if(tr.crash)model.rotation.y+=(i%2?.22:-.18);
       if(!v.head)v.head=p;
+    }
+    if(v.extras){
+      orderDigits(v.extras);
+      turnRods(v.extras.rods,tr.s);
+      updateSmoke(v.extras.smoke,v.cars[0],tr);
     }
     const h=v.head;
     v.beam.visible=!!h&&glow>.05;

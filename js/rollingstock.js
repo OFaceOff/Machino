@@ -2,9 +2,16 @@
 const PAINT={
   frame:"#3a3c42",iron:"#222328",wheel:"#4a4c52",hub:"#a6a9ae",glass:"#ffffff",lamp:"#fff3c4",red:"#e0342b",
   yellow:"#ffc632",ochre:"#d9920f",rail:"#666a72",panto:"#50545d",roof:"#a09e99",roofDark:"#6f7074",
-  blue:"#2f74d0",navy:"#1d4a88",sky:"#63a6e4",stripe:"#f2c230",
   white:"#e9ebee",grey:"#8a929c",silver:"#dfe3e7",crimson:"#c8342c"
 };
+
+const LIVERIES=[
+  {main:"#2f74d0",dark:"#1d4a88",light:"#63a6e4",stripe:"#f2c230"},
+  {main:"#2f9e58",dark:"#1c6b39",light:"#6cc98d",stripe:"#f4f1e6"},
+  {main:"#7d4fc4",dark:"#523289",light:"#aa87e2",stripe:"#f2c230"},
+  {main:"#13999d",dark:"#0b6568",light:"#58c7c8",stripe:"#ff8a3d"},
+  {main:"#4b586e",dark:"#2b3342",light:"#8490a6",stripe:"#3fd4c2"}
+];
 
 function outward(b,pts,color,centre){
   const [p,q,r]=pts;
@@ -136,31 +143,31 @@ function pantograph(b,x,up){
   for(const z of [-5,5])b.box(x,top-.35,z,1.6,.4,.6,P.iron);
 }
 
-function electricLoco(b,lit){
+function electricLoco(b,lit,L){
   const P=PAINT;
   bogie(b,-11,2);
   bogie(b,11,2);
   b.box(0,2.6,0,9,2.6,9.4,P.iron);
   b.box(0,5,0,36.4,1.2,13.2,P.frame);
-  loft(b,[[-18,6.2,9,6.6],[18,6.2,9,6.6]],P.navy);
+  loft(b,[[-18,6.2,9,6.6],[18,6.2,9,6.6]],L.dark);
   const front=[18,9,14.6,6.6,15.8],back=[-18,9,14.6,6.6,-15.8];
-  loft(b,[back,front],P.blue,P.sky);
-  b.box(0,8.5,0,36.4,1,13.4,P.stripe);
-  loft(b,[[-14.8,14.6,15.8,5.4,-13.8],[14.8,14.6,15.8,5.4,13.8]],P.sky);
+  loft(b,[back,front],L.main,L.light);
+  b.box(0,8.5,0,36.4,1,13.4,L.stripe);
+  loft(b,[[-14.8,14.6,15.8,5.4,-13.8],[14.8,14.6,15.8,5.4,13.8]],L.light);
   for(const [end,dir] of [[front,1],[back,-1]]){
     pane(lit,end,dir,-.86,-.07,.26,.86);
     pane(lit,end,dir,.07,.86,.26,.86);
-    b.box(dir*18.12,7.6,0,.24,1,8,P.stripe);
+    b.box(dir*18.12,7.6,0,.24,1,8,L.stripe);
     for(const z of [-4.6,4.6])b.box(dir*18.2,6.5,z,.3,1,1.4,dir>0?P.lamp:P.red);
     for(const side of [-1,1]){
       const x=dir*18.2;
-      outward(b,[[x,9,side*6.6],[x,7.8,side*6.6],[x,6.4,0],[x,7.6,0]],P.stripe,[0,8,0]);
+      outward(b,[[x,9,side*6.6],[x,7.8,side*6.6],[x,6.4,0],[x,7.6,0]],L.stripe,[0,8,0]);
     }
   }
   for(const z of [-6.66,6.66]){
     for(const x of [-13,13])lit.box(x,10.6,z,2.8,2.8,.14,P.glass);
     for(let x=-8;x<=8;x+=4){
-      b.box(x,10.2,z,2.8,3.4,.12,P.navy);
+      b.box(x,10.2,z,2.8,3.4,.12,L.dark);
       for(const y of [11,12,13])b.box(x,y,z*1.015,2.4,.22,.08,P.iron);
     }
   }
@@ -169,7 +176,7 @@ function electricLoco(b,lit){
   couplers(b);
 }
 
-function coach(b,lit,cab){
+function coach(b,lit,cab,L){
   const P=PAINT;
   bogie(b,-12,2);
   bogie(b,12,2);
@@ -177,9 +184,9 @@ function coach(b,lit,cab){
   b.box(4,2.9,0,4,2,10.4,P.frame);
   b.box(0,4.9,0,36.4,.9,12.6,P.frame);
   const end=cab?[-18,8.9,13.8,6.6,-15.4]:[-18,8.9,13.8,6.6];
-  loft(b,[[-18,5.8,8.9,6.6],[18,5.8,8.9,6.6]],P.blue);
+  loft(b,[[-18,5.8,8.9,6.6],[18,5.8,8.9,6.6]],L.main);
   loft(b,[end,[18,8.9,13.8,6.6]],P.white);
-  b.box(0,8.5,0,36.3,.8,13.34,P.stripe);
+  b.box(0,8.5,0,36.3,.8,13.34,L.stripe);
   const from=cab?-15:-17.6,mid=(from+17.6)/2,len=17.6-from;
   loft(b,[[from,13.8,15,6,from+.6],[17.6,13.8,15,6]],P.grey);
   b.box(mid,15,0,len-3,.6,7.6,P.roofDark);
@@ -227,14 +234,14 @@ function expressCar(b,lit,dir,panto){
   couplers(b);
 }
 
-function coalHeap(load,variant){
+function coalHeap(load,variant,lift=0){
   const shades=["#1b1c1f","#26272b","#303136","#202125"],nx=12,nz=4;
   const noise=(i,j)=>{const k=Math.sin(i*12.9898+j*78.233+variant*3.7)*43758.5453;return k-Math.floor(k)};
   const point=(i,j)=>{
     const side=j===0||j===nz,cap=i===0||i===nx;
     const rise=side||cap?0:(1.5+noise(i,j)*1.3)*Math.sin(i/nx*Math.PI)**.3;
     const jitter=side||cap?0:noise(j,i)-.5;
-    return [-16.6+i*33.2/nx+jitter,13.4+rise,-6.1+j*12.2/nz+jitter*.8];
+    return [-16.6+i*33.2/nx+jitter,13.4+lift+rise,-6.1+j*12.2/nz+jitter*.8];
   };
   for(let i=0;i<nx;i++)for(let j=0;j<nz;j++){
     const a=point(i,j),b=point(i,j+1),c=point(i+1,j+1),d=point(i+1,j);
@@ -288,20 +295,26 @@ function flatWagon(b){
 function carModel(type,role,variant){
   const key=type+role+variant;
   if(GEO[key])return GEO[key];
-  const b=new Builder(),lit=new Builder(),load=new Builder();
+  const b=new Builder(),lit=new Builder(),load=new Builder(),glow=new Builder();
   const lead=role==="head",tail=role==="tail";
   if(type==="mt"){
     bogie(b,-12,2);
     bogie(b,12,2);
     repairCar(b,lit,role);
   }else if(type==="px"){
-    if(lead)electricLoco(b,lit);
-    else coach(b,lit,tail);
+    const livery=LIVERIES[variant%LIVERIES.length];
+    if(lead)electricLoco(b,lit,livery);
+    else coach(b,lit,tail,livery);
+  }else if(type==="bb"){
+    if(lead)engineFront(b,lit);
+    else if(role==="rear")engineRear(b,lit);
+    else if(role==="tender")tender(b,load);
+    else digitWagon(b);
   }else if(type==="ex")expressCar(b,lit,lead?1:tail?-1:0,variant===1);
   else if(lead)dieselLoco(b,lit);
   else if(role==="flat")flatWagon(b);
   else hopper(b,load,variant%3,variant>=3);
   const body=b.geometry();
-  GEO[key]={body,edges:new THREE.EdgesGeometry(body,35),lit:lit.n?lit.geometry():null,load:load.n?load.geometry():null};
+  GEO[key]={body,edges:new THREE.EdgesGeometry(body,35),lit:lit.n?lit.geometry():null,load:load.n?load.geometry():null,glow:glow.n?glow.geometry():null};
   return GEO[key];
 }

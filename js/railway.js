@@ -3,8 +3,10 @@ const ACC=36,DEC=62,SHIFT=600,APPROACH=430,ALIGN_RANGE=340,FACING_RANGE=520,UNLO
 const TYPES={
   px:{code:"PX",cars:4,vmax:90,points:100,budget:100,color:"#2f74d0",need:6},
   ex:{code:"EX",cars:4,vmax:125,points:150,budget:70,color:"#c93a30",need:0},
-  cg:{code:"CG",cars:7,vmax:66,points:140,budget:140,color:"#e0921f",need:8}
+  cg:{code:"CG",cars:7,vmax:66,points:140,budget:140,color:"#e0921f",need:8},
+  bb:{code:"EP",cars:7,vmax:62,points:300,budget:180,color:"#e8c24a",need:0}
 };
+const LIVERY_COUNT=5,SPECIAL_WINDOW=[70,420];
 
 const FREQ=[{id:"low",gap:1.75,base:2,max:5,every:150},{id:"normal",gap:1,base:3,max:8,every:90},{id:"high",gap:.76,base:3,max:9,every:75},{id:"rush",gap:.55,base:5,max:9,every:60}];
 
@@ -15,14 +17,16 @@ const TRAFFIC={inside:{}};
 const rnd=a=>a[Math.floor(Math.random()*a.length)];
 const other=(e,node)=>e.a===node?e.b:e.a;
 const toNode=el=>el.d>0?E[el.e].b:E[el.e].a;
-const lenOf=tr=>TYPES[tr.type].cars*(TL+TG)-TG;
+const carsOf=tr=>tr.cars||TYPES[tr.type].cars;
+const lenOf=tr=>carsOf(tr)*(TL+TG)-TG;
+const shortTrain=()=>3+Math.floor(Math.random()*4);
 const trainById=id=>S.trains.find(t=>t.id===id);
 
 function newState(assist,freq=1){
   const sw={},xing={};
   for(const k in N)if(N[k].sw)sw[k]=0;
   for(const x of CROSSINGS)xing[x.id]={t:0,on:false,hold:0,block:0};
-  return {assist,freq,freqPeak:freq,t:0,score:0,done:0,inc:0,trains:[],sw,sig:{},passing:{},resE:{},resN:{},crane:null,xing,work:null,workWait:WORK_FIRST,next:1,serial:101,spawned:0,over:false,log:[]};
+  return {assist,freq,freqPeak:freq,t:0,score:0,done:0,inc:0,trains:[],sw,sig:{},passing:{},resE:{},resN:{},crane:null,xing,work:null,workWait:WORK_FIRST,next:1,serial:101,spawned:0,special:SPECIAL_WINDOW[0]+Math.random()*(SPECIAL_WINDOW[1]-SPECIAL_WINDOW[0]),over:false,log:[]};
 }
 
 function clockText(t){
@@ -310,6 +314,7 @@ function updateCrossings(dt){
     st.hold=need?.5:Math.max(0,st.hold-dt);
     st.on=need||st.hold>0;
     st.t=st.on?Math.min(1,st.t+dt/2.2):Math.max(0,st.t-dt/1.6);
+    st.age=st.on?(st.age||0)+dt:0;
     st.block=blocking?st.block+dt:0;
     if(st.block>25){
       st.block=0;
@@ -453,7 +458,7 @@ function spawn(){
   }else{
     from=rnd(free);
     const r=Math.random();
-    type=r<.48?"px":r<.68?"ex":"cg";
+    type=S.t>=S.special?"bb":r<.48?"px":r<.68?"ex":"cg";
     to=rnd(DESTS[from]);
   }
   const jobs=[];
@@ -468,10 +473,14 @@ function spawn(){
     jobs.push({k:"terminal",done:false});
     extra+=110;
   }
-  const T=TYPES[type],id=T.code+" "+S.serial++,budget=T.budget+extra;
-  S.trains.push({id,type,from,to,jobs,box:jobs.some(j=>j.k==="terminal"),unloaded:false,dwell:0,hold:false,outside:true,flip:false,v:0,s:0,path:[{e:PORTALS[from].entry,d:1,start:0,passed:false}],budget,left:budget,crash:0});
+  const T=TYPES[type],id=type==="bb"?T.code+" 2027":T.code+" "+S.serial++,budget=T.budget+extra;
+  const cars=type==="px"||type==="ex"?shortTrain():T.cars,livery=type==="px"?Math.floor(Math.random()*LIVERY_COUNT):0;
+  S.trains.push({id,type,cars,livery,from,to,jobs,box:jobs.some(j=>j.k==="terminal"),unloaded:false,dwell:0,hold:false,outside:true,flip:false,v:0,s:0,path:[{e:PORTALS[from].entry,d:1,start:0,passed:false}],budget,left:budget,crash:0});
   S.spawned++;
-  radio(["request",id,from,to,jobs]);
+  if(type==="bb"){
+    S.special=1e9;
+    radio(["special",id,from,to],"good");
+  }else radio(["request",id,from,to,jobs]);
   HOOKS.beep("call");
   return true;
 }

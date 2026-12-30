@@ -40,6 +40,8 @@ Depois acesse `http://localhost:8123`.
 | Paradas | Passageiros param na Central do Vale e, na linha de Alto Verde, também na Estação Jardim. Alguns cargueiros descarregam containers no pátio. Expressos passam direto. |
 | Passagens de nível | As cancelas fecham sozinhas. Um trem parado sobre a rua gera reclamação. |
 | Manutenção | De vez em quando um trem de reparos interdita uma via. Mande os outros trens por outra. |
+| Composições | Passageiros e expressos chegam com 3 a 6 vagões, e os trens de passageiros variam de cor. |
+| Trem comemorativo | Uma vez por turno, em um momento sorteado, o EP 2027 aparece: uma grande locomotiva a vapor puxando os números 2, 0, 2 e 7 enfeitados. |
 | Fim do turno | O turno dura cerca de 10 minutos na velocidade 1x. Três colisões encerram o jogo antes. |
 
 ### Modos
@@ -78,7 +80,7 @@ Calma, Normal, Alta ou Intensa. Pode ser escolhida ao começar o turno ou altera
 
 Carros e pedestres circulam pelas ruas, o guindaste trabalha no pátio e, de tempos em tempos, bombeiros, ambulância e polícia saem para atender ocorrências. É tudo cenário: não exige nenhuma ação sua.
 
-As sirenes e o alarme de incêndio ficam mais fortes quando a câmera está perto. Para trocar um som, substitua o arquivo de mesmo nome em `assets/sounds/`. Os pontos de repetição de `police.mp3` e `housealarm.mp3` são definidos em `js/sounds.js` e podem precisar de ajuste.
+Quando as cancelas começam a fechar, o sino da passagem de nível toca. Ele, as sirenes e o alarme de incêndio ficam mais fortes quando a câmera está perto. Para trocar um som, substitua o arquivo de mesmo nome em `assets/sounds/`. Os pontos de repetição de `police.mp3`, `housealarm.mp3` e `trainsignal.mp3` são definidos em `js/sounds.js` e podem precisar de ajuste.
 
 ## Estrutura do projeto
 
@@ -89,7 +91,7 @@ Machino/
 ├── assets/
 │   ├── icon.svg
 │   ├── logo.svg
-│   └── sounds/         sirenes e alarme de incêndio
+│   └── sounds/         sirenes, alarme de incêndio e sino das cancelas
 ├── docs/               imagens deste README
 ├── js/
 └── vendor/             three.js
@@ -101,7 +103,7 @@ Machino/
 | `map.js`, `railway.js`, `repair.js` | Mapa, regras da ferrovia e trem de reparos |
 | `traffic.js`, `emergency.js`, `police.js` | Trânsito, bombeiros, ambulância e polícia |
 | `base3d.js`, `city.js`, `tracks.js`, `camera.js` | Cena 3D, cidade, trilhos e câmera |
-| `vehicles.js`, `rollingstock.js`, `trains3d.js`, `repair3d.js`, `crane.js`, `rescue3d.js`, `police3d.js` | Modelos e animações 3D |
+| `vehicles.js`, `rollingstock.js`, `steam3d.js`, `trains3d.js`, `repair3d.js`, `crane.js`, `rescue3d.js`, `police3d.js` | Modelos e animações 3D |
 | `music.js`, `sounds.js` | Música do menu e sons dos veículos |
 | `i18n.js` | Textos em português e inglês |
 

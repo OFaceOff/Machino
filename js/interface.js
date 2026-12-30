@@ -367,7 +367,7 @@ function tap(px,py){
   const radius=Math.max(16,15*ppu);
   for(const tr of S.trains){
     if(tr.outside)continue;
-    for(let i=0;i<TYPES[tr.type].cars;i++){
+    for(let i=0;i<carsOf(tr);i++){
       const p=carPos(tr,tr.s-(i*(TL+TG)+TL/2));
       if(!p)continue;
       const s=toScreen(p.x,9,p.z);

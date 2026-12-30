@@ -13,7 +13,7 @@ const inTrack=id=>(feminine(id)?"na ":"no ")+trackName(id);
 
 const TEXT={
   pt:{
-    type:k=>({px:"Passageiro",ex:"Expresso",cg:"Carga",mt:"Reparos"})[k],
+    type:k=>({px:"Passageiro",ex:"Expresso",cg:"Carga",mt:"Reparos",bb:"Comemorativo"})[k],
     job:j=>j.k==="work"?"fazer manutenção "+inTrack(j.edge):j.k==="terminal"?"descarregar no pátio":"parar na "+(j.st==="central"?"Central":"Estação Jardim"),
     head:to=>"seguir para "+portalName(to),
 
@@ -37,6 +37,8 @@ const TEXT={
     arrived:(id,key,onTime)=>`${id} chegou a ${portalName(key)}${onTime?" no horário":" com atraso"}.`,
     complaint:street=>`Moradores reclamam: trem parado na passagem da ${street}.`,
     crash:(a,b)=>`Colisão entre ${a} e ${b}! Via interditada.`,
+    newYear:"FELIZ ANO NOVO!",
+    special:(id,from,to)=>`O trem comemorativo ${id} pede entrada em ${portalName(from)} (${PORTALS[from].sig}), destino ${portalName(to)}.`,
     request:(id,from,to,jobs)=>`${id} pede entrada em ${portalName(from)} (${PORTALS[from].sig}), destino ${portalName(to)}${to===from?" (ida e volta)":""}${jobs.length?", para "+jobs.map(j=>txt("job",j)).join(" e "):""}.`,
     nothing:id=>`Nada a preparar para ${id} agora.`,
     entryRefused:id=>`${id} teve a entrada recusada.`,
@@ -169,7 +171,7 @@ const TEXT={
     helpKeys:"Arraste para mover, use a roda para aproximar e o botão direito (ou Q e E) para girar. Atalhos: espaço pausa, 1 2 3 mudam a velocidade, Tab troca de trem, A prepara a rota, H segura, R inverte, C segue, F mostra tudo, V volta à estação, Esc abre o menu."
   },
   en:{
-    type:k=>({px:"Passenger",ex:"Express",cg:"Freight",mt:"Maintenance"})[k],
+    type:k=>({px:"Passenger",ex:"Express",cg:"Freight",mt:"Maintenance",bb:"Commemorative"})[k],
     job:j=>j.k==="work"?"do maintenance on "+trackName(j.edge):j.k==="terminal"?"unload at the yard":"stop at "+(j.st==="central"?"Central":"Jardim Station"),
     head:to=>"head to "+portalName(to),
 
@@ -193,6 +195,8 @@ const TEXT={
     arrived:(id,key,onTime)=>`${id} reached ${portalName(key)}${onTime?" on time":" late"}.`,
     complaint:street=>`Residents complain: a train is stopped on the ${street} crossing.`,
     crash:(a,b)=>`Collision between ${a} and ${b}! Track blocked.`,
+    newYear:"HAPPY NEW YEAR!",
+    special:(id,from,to)=>`The commemorative train ${id} requests entry at ${portalName(from)} (${PORTALS[from].sig}), bound for ${portalName(to)}.`,
     request:(id,from,to,jobs)=>`${id} requests entry at ${portalName(from)} (${PORTALS[from].sig}), bound for ${portalName(to)}${to===from?" (round trip)":""}${jobs.length?", to "+jobs.map(j=>txt("job",j)).join(" and "):""}.`,
     nothing:id=>`Nothing to set for ${id} right now.`,
     entryRefused:id=>`${id} was refused entry.`,

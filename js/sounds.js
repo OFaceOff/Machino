@@ -1,10 +1,12 @@
 "use strict";
+const GATE_RING=6;
 const SFX=(()=>{
   const list={
     police:{gain:.38,start:.6,from:.84,to:3.94},
     ambulance:{gain:.34},
     firetruck:{gain:.14},
-    housealarm:{gain:.035,from:.05,to:6.05}
+    housealarm:{gain:.035,from:.05,to:6.05},
+    trainsignal:{gain:.28,from:.45,to:9.5,near:true}
   };
   const web=/^https?:$/.test(location.protocol)&&location.origin!=="null";
   const probe=new Audio();
@@ -33,12 +35,26 @@ const SFX=(()=>{
     if(run&&run.phase==="go")out[run.kind==="fire"?"firetruck":"ambulance"]=run.unit;
     if(run&&run.kind==="fire"&&run.heat>.08&&run.phase!=="pack"&&run.phase!=="back")out.housealarm=run.site;
     if(cop&&(cop.phase==="chase"||cop.phase==="stop"||cop.type==="robbery"&&cop.phase==="go"))out.police=POLICE.units.police;
+    const gate=closingGate();
+    if(gate)out.trainsignal=gate;
     return out;
   }
 
-  function nearness(p){
-    const d=Math.hypot(p.x-CAM.x,p.z-CAM.z);
-    return (.2+.8*clamp(1-(d-200)/900,0,1))*clamp(1-(CAM.dist-700)/3000,.35,1);
+  const away=p=>Math.hypot(p.x-CAM.x,p.z-CAM.z);
+
+  function closingGate(){
+    let found=null;
+    for(const x of CROSSINGS){
+      const st=S.xing[x.id];
+      if(st.on&&st.age<GATE_RING&&(!found||away(x)<away(found)))found=x;
+    }
+    return found;
+  }
+
+  function nearness(p,near){
+    const d=away(p),zoom=clamp(1-(CAM.dist-700)/3000,.35,1);
+    if(near)return clamp(1-(d-250)/650,0,1)*zoom;
+    return (.2+.8*clamp(1-(d-200)/900,0,1))*zoom;
   }
 
   function setLevel(s,value){
@@ -69,7 +85,7 @@ const SFX=(()=>{
     if(UI.paused||S.demo||S.over||SETTINGS.muted||document.hidden)return silence();
     const active=sources();
     for(const name in list){
-      const s=list[name],target=active[name]?s.gain*nearness(active[name]):0;
+      const s=list[name],target=active[name]?s.gain*nearness(active[name],s.near):0;
       if(!s.el.src)continue;
       s.v+=(target-s.v)*Math.min(1,dt*5);
       if(!target&&s.v<.004){
