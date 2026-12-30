@@ -5,8 +5,9 @@ const BASES={
   police:{x:1495,z:2036,street:2080,half:12,speed:132},
   suspect:{x:0,z:0,street:0,half:10,speed:120}
 };
-const RESCUE={units:{},run:null,wait:15,turn:0};
+const RESCUE={units:{},run:null,wait:90};
 const CURB_OFFSET=2;
+const between=(a,b)=>a+Math.random()*(b-a);
 
 function parkUnit(kind){
   const b=BASES[kind];
@@ -16,8 +17,7 @@ function parkUnit(kind){
 function resetRescue(){
   RESCUE.units={fire:parkUnit("fire"),ambulance:parkUnit("ambulance")};
   RESCUE.run=null;
-  RESCUE.wait=15;
-  RESCUE.turn=0;
+  RESCUE.wait=between(60,110);
 }
 
 function frontStreet(x,z,face){
@@ -209,8 +209,7 @@ function stepRescue(dt){
     if(S.t>=SHIFT)return;
     RESCUE.wait-=dt;
     if(RESCUE.wait<=0){
-      const kind=RESCUE.turn%2?"ambulance":"fire";
-      if(startRescue(kind)){RESCUE.turn++}
+      startRescue(Math.random()<.5?"fire":"ambulance");
       RESCUE.wait=4;
     }
     return;
@@ -248,7 +247,7 @@ function stepRescue(dt){
     if(driveUnit(unit,dt)){
       Object.assign(unit,parkUnit(kind));
       RESCUE.run=null;
-      RESCUE.wait=28+Math.random()*30;
+      RESCUE.wait=between(150,280);
     }
   }
 }

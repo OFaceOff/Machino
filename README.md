@@ -101,7 +101,7 @@ Machino/
 | `map.js`, `railway.js`, `repair.js` | Mapa, regras da ferrovia e trem de reparos |
 | `traffic.js`, `emergency.js`, `police.js` | Trânsito, bombeiros, ambulância e polícia |
 | `base3d.js`, `city.js`, `tracks.js`, `camera.js` | Cena 3D, cidade, trilhos e câmera |
-| `vehicles.js`, `trains3d.js`, `repair3d.js`, `crane.js`, `rescue3d.js`, `police3d.js` | Modelos e animações 3D |
+| `vehicles.js`, `rollingstock.js`, `trains3d.js`, `repair3d.js`, `crane.js`, `rescue3d.js`, `police3d.js` | Modelos e animações 3D |
 | `music.js`, `sounds.js` | Música do menu e sons dos veículos |
 | `i18n.js` | Textos em português e inglês |
 

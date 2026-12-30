@@ -1,5 +1,5 @@
 "use strict";
-const POLICE={units:{},run:null,wait:28,turn:0,serial:0};
+const POLICE={units:{},run:null,wait:50,last:"",serial:0};
 const POLICE_SCENES=["chase","robbery","blitz"];
 
 function resetPolice(){
@@ -7,8 +7,8 @@ function resetPolice(){
   suspect.hidden=true;
   POLICE.units={police:parkUnit("police"),suspect};
   POLICE.run=null;
-  POLICE.wait=28;
-  POLICE.turn=0;
+  POLICE.wait=between(35,70);
+  POLICE.last="";
 }
 
 const patrolSegments=()=>patrolSegments.list||(patrolSegments.list=ROADS.segs.filter(s=>!s.xings.length&&!s.A.edge&&!s.B.edge&&s.A.x>200&&s.B.x<W-60&&s.A.z>100&&s.B.z<H-60));
@@ -252,7 +252,7 @@ function endPolice(){
   POLICE.units.suspect=suspect;
   POLICE.units.police=parkUnit("police");
   POLICE.run=null;
-  POLICE.wait=18+Math.random()*26;
+  POLICE.wait=between(60,120);
 }
 
 function stepPolice(dt){
@@ -261,7 +261,8 @@ function stepPolice(dt){
     if(S.t>=SHIFT)return;
     POLICE.wait-=dt;
     if(POLICE.wait<=0){
-      if(startPolice(POLICE_SCENES[POLICE.turn%POLICE_SCENES.length]))POLICE.turn++;
+      const type=rnd(POLICE_SCENES.filter(t=>t!==POLICE.last));
+      if(startPolice(type))POLICE.last=type;
       POLICE.wait=4;
     }
     return;

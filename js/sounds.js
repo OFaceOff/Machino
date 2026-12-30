@@ -4,9 +4,12 @@ const SFX=(()=>{
     police:{gain:.38,start:.6,from:.84,to:3.94},
     ambulance:{gain:.34},
     firetruck:{gain:.14},
-    housealarm:{gain:.1,from:.05,to:6.05}
+    housealarm:{gain:.035,from:.05,to:6.05}
   };
   const web=/^https?:$/.test(location.protocol)&&location.origin!=="null";
+  const probe=new Audio();
+  probe.volume=.5;
+  const volumeLocked=probe.volume!==.5;
   let unlocked=false;
 
   function load(s,url){
@@ -46,6 +49,7 @@ const SFX=(()=>{
     }
     if(s.node)s.node.gain.value=value;
     else s.el.volume=value;
+    s.el.muted=volumeLocked&&!s.node;
   }
 
   function play(s){
