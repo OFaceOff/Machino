@@ -87,7 +87,7 @@ function buildMarks(){
     });
     list.push({el,x:clamp(n.x,70,W-70),y:30,z:clamp(n.z,60,H-60)-48,portal:k,small:el.querySelector("small")});
   }
-  list.push({el:mark("place",""),key:"placeCentral",x:2030,y:64,z:1200,place:true});
+  list.push({el:mark("place",""),key:"placeCentral",x:2105,y:42,z:1200,place:true});
   list.push({el:mark("place",""),key:"placeJardim",x:2820,y:66,z:590,place:true});
   list.push({el:mark("place minor",""),key:"placeYard",x:3230,y:96,z:1650,place:true});
   list.push({el:mark("place minor",""),key:"placeFire",x:1495,y:62,z:1690,place:true});

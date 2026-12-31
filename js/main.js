@@ -52,6 +52,7 @@ function updateView(dt){
   applyCamera();
   updateLife(LOOP.time,moving?dt:0);
   updateTrains(UI.selected);
+  updateCentral(LOOP.time);
   updateCrane(moving?dt:0);
   updateDock(moving?dt:0);
   updateRescue(LOOP.time,moving?dt:0);

@@ -387,22 +387,7 @@ function buildStations(){
   platform(1842,1052,2218,1128);
   platform(1842,1154,2218,1246);
   platform(1842,1272,2218,1348);
-  canopy(1885,1090,62,46,"#8d3f33");
-  canopy(2178,1090,62,46,"#8d3f33");
-  canopy(1885,1310,62,46,"#8d3f33");
-  canopy(2178,1310,62,46,"#8d3f33");
-  s.box(2030,4,1200,170,28,52,"#b9734d",0,"#565058");
-  s.gable(2030,32,1200,174,56,14,"#6d3a35","#b9734d");
-  windowsOn(2030,1200,170,52,6,2,12,{frame:"#efe5d0",gap:15,ww:6,wh:7});
-  s.box(1922,4,1200,32,58,32,"#c4805a",0,"#4e4a50");
-  s.cone(1922,62,1200,24,22,"#4d6a62",4,Math.PI/4);
-  for(const f of faces(1922,1200,32,32)){
-    wallQuad(layer.warm,f,0,42,15,15,"#ffffff",.5);
-    wallQuad(s,f,0,48.5,1.6,7,"#2a2420",.9);
-    wallQuad(s,f,3,48.5,7,1.6,"#2a2420",.9);
-  }
-  signQuad(layer.signs,16,2040,29,1227,92,10,0,1);
-  signQuad(layer.signs,16,2040,29,1173,92,10,0,-1);
+  buildCentral();
   crowdAt("central","p1",1910,2150,1056,1072,12);
   crowdAt("central","p2",1910,2150,1108,1124,12);
   crowdAt("central","p3",1910,2150,1276,1292,12);

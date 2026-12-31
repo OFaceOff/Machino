@@ -136,7 +136,7 @@ Machino/
 | `map.js`, `railway.js`, `repair.js` | Mapa, regras da ferrovia e trem de reparos |
 | `economy.js`, `dispatcher.js` | Dinheiro, upgrades e Estação Central Automática |
 | `traffic.js`, `trucks.js`, `emergency.js`, `police.js` | Trânsito, caminhões de carga, bombeiros, ambulância e polícia |
-| `base3d.js`, `city.js`, `tracks.js`, `camera.js` | Cena 3D, cidade, trilhos e câmera |
+| `base3d.js`, `city.js`, `central3d.js`, `tracks.js`, `camera.js` | Cena 3D, cidade, estação central, trilhos e câmera |
 | `fleet3d.js`, `liveries.js` | Modelos e pinturas dos veículos de emergência |
 | `vehicles.js`, `cars3d.js`, `rollingstock.js`, `steam3d.js`, `trains3d.js`, `repair3d.js`, `crane.js`, `trucks3d.js`, `rescue3d.js`, `police3d.js` | Modelos e animações 3D |
 | `music.js`, `sounds.js` | Música do menu e sons dos veículos |
