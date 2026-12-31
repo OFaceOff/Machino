@@ -95,25 +95,89 @@ function ambulanceModel(){
   ]};
 }
 
+function decalMap(b,name,pts,map){
+  const [x,y,w,h]=LIVERY.faces[name],[width,height]=LIVERY.size;
+  b.face(pts,"#ffffff",pts.map(p=>{
+    const [u,v]=map(p);
+    return [(x+u*w)/width,1-(y+v*h)/height];
+  }));
+}
+
+function alloyWheel(b,x,hw,r){
+  const silver="#cfd4da";
+  for(const s of [-1,1]){
+    b.tube(x,r,s*(hw-.4),r,1.7,CAR_TYRE,Math.PI/2,14);
+    b.tube(x,r,s*(hw+.47),r*.66,.1,"#2b2e33",Math.PI/2,14);
+    const z=s*(hw+.56),at=(a,k)=>[x+Math.cos(a)*r*k,r+Math.sin(a)*r*k,z];
+    for(let i=0;i<14;i++)strut(b,at(i/14*Math.PI*2,.62),at((i+1)/14*Math.PI*2,.62),.3,silver);
+    for(let i=0;i<5;i++)strut(b,[x,r,z],at(Math.PI/2+i/5*Math.PI*2,.62),.55,silver);
+    b.tube(x,r,s*(hw+.68),r*.2,.2,"#e8ebef",Math.PI/2,8);
+  }
+}
+
+function archTrim(b,x,hw,r,color){
+  const from=-.25,step=(Math.PI-2*from)/10;
+  for(const s of [-1,1])for(let i=0;i<10;i++){
+    const ring=z=>[[i,r+.18],[i,r+.85],[i+1,r+.85],[i+1,r+.18]].map(([k,d])=>[x+Math.cos(from+k*step)*d,r+Math.sin(from+k*step)*d,z]);
+    hull(b,ring(s*(hw-.1)),ring(s*(hw+.3)),color);
+  }
+}
+
 function policeModel(){
-  const b=new Builder(),d=new Builder(),white="#eef1f5",glass="#10161f";
-  for(const x of [-7.6,7.6])carWheel(b,x,5.3,2.1);
-  b.box(0,1.8,0,24,4.8,10.4,white);
-  b.box(12.4,2,0,.9,1.6,9.6,"#9ea3aa");
-  b.box(-12.4,2,0,.9,1.6,9.6,"#2a2d33");
-  decalFlank(d,"pmLeft",-12,12,1.8,6.6,-5.2);
-  decalFlank(d,"pmRight",-12,12,1.8,6.6,5.2);
-  decalEnd(d,"pmFront",12,-5.2,5.2,1.8,6.6,1);
-  decalEnd(d,"pmRear",-12,-5.2,5.2,1.8,6.6,-1);
-  decalTop(d,"pmHood",4,12,-5.2,5.2,6.6,"front");
-  decalTop(d,"pmTrunk",-12,-6.5,-5.2,5.2,6.6,"rear");
-  b.box(-1.25,6.6,0,10.5,4,9.4,glass);
-  b.box(4.4,6.6,0,.8,2,9.2,glass);
-  for(const x of [-6.2,-1.4,3.7])for(const z of [-4.75,4.75])b.box(x,6.6,z,.7,4,.14,white);
-  b.box(-1.5,10.6,0,9.4,1.2,9.8,white);
+  const b=new Builder(),d=new Builder();
+  const blue="#1a84cc",black="#17181c",silver="#c9ced4",hw=5.6,r=2.7;
+  const profile=[[-12,2.2],[12,2.2],[12.2,5],[11.4,6.6],[5,8],[-11.6,8.4],[-12,7.4]];
+  extrudeProfile(b,profile,hw,blue);
+  for(const s of [-1,1]){
+    const side=profile.map(([x,y])=>[x,y,s*(hw+DECAL_GAP)]);
+    if(s<0)side.reverse();
+    decalMap(d,s<0?"pmSideL":"pmSideR",side,([x,y])=>[(s<0?12.2-x:x+12.2)/24.4,(8.6-y)/6.4]);
+  }
+  decalMap(d,"pmHood",[[11.4,6.67,hw],[11.4,6.67,-hw],[5,8.07,-hw],[5,8.07,hw]],([x,,z])=>[(hw-z)/(2*hw),(x-5)/6.4]);
+  const tail=-12-DECAL_GAP;
+  decalMap(d,"pmTail",[[tail,2.2,-hw],[tail,2.2,hw],[tail,7.4,hw],[tail,7.4,-hw]],([,y,z])=>[(z+hw)/(2*hw),(7.4-y)/5.2]);
+
+  const roof={x0:-11.7,x1:5.1,x2:-10.4,x3:1.7,y0:7.9,y1:11.8,w0:5.4,w1:4.7};
+  cabin(b,b,blue,roof,[.3,.62]);
+  for(const s of [-1,1]){
+    strut(b,[roof.x0+.25,roof.y0+.2,s*roof.w0],[roof.x2+.25,roof.y1,s*roof.w1],.95,blue);
+    strut(b,[-6.66,8.1,s*roof.w0],[-6.77,roof.y1,s*roof.w1],.75,blue);
+    strut(b,[roof.x0+.4,8.55,s*5.34],[roof.x1-.4,8.3,s*5.34],.4,black);
+    strut(b,[roof.x2+.3,11.65,s*(roof.w1+.06)],[roof.x3-.1,11.65,s*(roof.w1+.06)],.4,black);
+    strut(b,[-9.4,13.05,s*4],[.6,13.05,s*4],.55,black);
+    strut(b,[-10,12.3,s*4],[-9.2,13.05,s*4],.55,black);
+    strut(b,[1.4,12.3,s*4],[.4,13.05,s*4],.55,black);
+    strut(b,[4.7,8.2,s*5.4],[4.3,8.5,s*6.2],.45,black);
+    b.box(4.1,8,s*6.4,1,1.25,.9,black);
+    b.box(0,1.6,s*(hw+.12),8.8,1.3,.36,black);
+    b.box(12.15,4.1,s*4.35,.4,1.15,1.9,"#e6ebf0");
+    b.box(11.6,4.5,s*(hw+.08),1.2,.7,.1,"#e6ebf0");
+    b.box(12.83,2.1,s*4.4,.15,.6,1.2,"#9aa0a8");
+    b.box(-12.12,5.3,s*4.85,.3,1.7,1.1,"#d6322a");
+  }
+
+  b.box(12.1,1.6,0,1.4,2.1,hw*2+.2,black);
+  b.box(12.85,1.7,0,.2,.7,5,silver);
+  b.box(12.2,3.75,0,.35,1.5,6.4,"#101114");
+  for(const y of [4.05,4.7])b.box(12.42,y,0,.12,.24,6,silver);
+  b.box(12.88,2.35,0,.12,1,3.8,"#f2f3f5");
+  b.box(12.9,3.05,0,.14,.3,3.8,"#1f3f9e");
+  b.box(-12,1.6,0,1.4,1.6,hw*2+.2,black);
+
+  for(const x of [-7.7,7.7]){
+    archTrim(b,x,hw,r,black);
+    alloyWheel(b,x,hw,r);
+  }
+
+  b.box(-8.6,12.4,-3,.18,2.8,.18,black);
+  for(const z of [-3.6,3.6])b.box(-1.4,12.4,z,1.2,.9,.6,black);
+  b.box(-1.4,13.25,0,2.2,.3,9.4,black);
+  b.box(-1.4,13.55,2.7,1.7,.65,3.7,"#1c3f86");
+  b.box(-1.4,13.55,-2.7,1.7,.65,3.7,"#7a1a14");
+  b.box(-1.4,13.55,0,1.7,.6,1.6,"#3a3e46");
   return {body:b.geometry(),skin:d.geometry(),banks:[
-    {color:"#ff2a1a",halo:[-1.5,13,3.5],lamps:[[-1.5,12.6,2.4,3.2,1.8,3.2,"#ff2a1a"]]},
-    {color:"#2a6bff",halo:[-1.5,13,-3.5],lamps:[[-1.5,12.6,-2.4,3.2,1.8,3.2,"#2a6bff"]]}
+    {color:"#ff2a1a",halo:[-1.4,14.5,-2.8],lamps:[[-1.4,13.9,-2.7,1.9,.75,3.9,"#ff2a1a"]]},
+    {color:"#2a6bff",halo:[-1.4,14.5,2.8],lamps:[[-1.4,13.9,2.7,1.9,.75,3.9,"#2a7dff"]]}
   ]};
 }
 
