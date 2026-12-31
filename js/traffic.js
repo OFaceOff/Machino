@@ -3,7 +3,7 @@ const ROADS={nodes:new Map(),lanes:[],segs:[]};
 const CAR_KINDS=[{k:"car",len:19,v:62},{k:"car",len:19,v:56},{k:"car",len:19,v:68},{k:"truck",len:30,v:48},{k:"bus",len:40,v:46}];
 const CAR_COLORS=["#d8403a","#2f6fd6","#e9e9e4","#2f9d62","#e6b52c","#8c8f96","#33383f","#19a0a8","#c9732f","#7a4fb5"];
 const cars=[],turners=[],walkers=[];
-const PRIORITY={spots:[],parks:[],check:null};
+const PRIORITY={spots:[],parks:[],check:null,blockers:[]};
 const nearPriority=(x,z,r)=>PRIORITY.spots.some(p=>(x-p.x)**2+(z-p.z)**2<r*r);
 let trafficClock=0;
 
@@ -146,7 +146,16 @@ function carTarget(car,lane,index,t){
   }
   car.yield=nearPriority(car.x,car.z,135)&&!lane.xings.some(x=>car.s>x.s0-12&&car.s-car.len<x.s1+12);
   if(car.yield)stop=Math.min(stop,6);
-  return Math.min(stop,checkStop(car,lane));
+  return Math.min(stop,checkStop(car,lane),blockerStop(car,lane));
+}
+
+function blockerStop(car,lane){
+  let stop=Infinity;
+  for(const b of PRIORITY.blockers){
+    const dx=b.x-lane.x0,dz=b.z-lane.z0,along=dx*lane.dx+dz*lane.dz;
+    if(Math.abs(dz*lane.dx-dx*lane.dz)<9&&along>car.s)stop=Math.min(stop,Math.max(0,along-28-car.s));
+  }
+  return stop;
 }
 
 function checkStop(car,lane){

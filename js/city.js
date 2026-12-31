@@ -48,9 +48,9 @@ const RESERVED=[
 ];
 const reserved=(x0,z0,x1,z1)=>RESERVED.some(r=>x0<r[2]&&x1>r[0]&&z0<r[3]&&z1>r[1]);
 
-const CITY={trees:[],lamps:[],crowds:[],parkSpots:[],houses:[],shops:[]};
+const CITY={trees:[],lamps:[],crowds:[],parkSpots:[],houses:[],shops:[],yardStock:[]};
 
-const SIGNS=[["PADARIA PÃO QUENTE","#8c3b22"],["FARMÁCIA VIDA","#1f7a4a"],["MERCADO BOA HORA","#c0392b"],["CAFÉ DA ESTAÇÃO","#4a2f1f"],["DISCOS & CIA","#2c3e70"],["LIVRARIA TRILHOS","#5b3a78"],["LANCHONETE DO ZÉ","#d2691e"],["FLORICULTURA","#2e7d5b"],["SORVETERIA POLAR","#1f6f9a"],["BARBEARIA NAVALHA","#333a45"],["PAPELARIA SOL","#b8860b"],["AÇOUGUE CENTRAL","#99261f"],["PET SHOP AMIGO","#0f766e"],["PIZZARIA FORNALHA","#a5331d"],["BANCA DO VALE","#3d5a2a"],["HOTEL MIRANTE","#23395b"],["CENTRAL DO VALE","#1c2733"],["ESTAÇÃO JARDIM","#1c2733"],["PORTO NOVO CARGAS","#14505c"],["OFICINA DO TREM","#5a4a3a"],["BOMBEIROS","#a5261d"],["HOSPITAL DO VALE","#1d5f8a"],["DELEGACIA","#1b3a6b"]];
+const SIGNS=[["PADARIA PÃO QUENTE","#8c3b22"],["FARMÁCIA VIDA","#1f7a4a"],["MERCADO BOA HORA","#c0392b"],["CAFÉ DA ESTAÇÃO","#4a2f1f"],["DISCOS & CIA","#2c3e70"],["LIVRARIA TRILHOS","#5b3a78"],["LANCHONETE DO ZÉ","#d2691e"],["FLORICULTURA","#2e7d5b"],["SORVETERIA POLAR","#1f6f9a"],["BARBEARIA NAVALHA","#333a45"],["PAPELARIA SOL","#b8860b"],["AÇOUGUE CENTRAL","#99261f"],["PET SHOP AMIGO","#0f766e"],["PIZZARIA FORNALHA","#a5331d"],["BANCA DO VALE","#3d5a2a"],["HOTEL MIRANTE","#23395b"],["CENTRAL DO VALE","#1c2733"],["ESTAÇÃO JARDIM","#1c2733"],["PORTO NOVO CARGAS","#14505c"],["OFICINA DO TREM","#5a4a3a"],["BOMBEIROS","#a5261d"],["HOSPITAL DO VALE","#1d5f8a"],["DELEGACIA","#1b3a6b"],["ENTRADA DE CARGAS","#14505c"]];
 const SIGN_HEIGHT=Math.ceil(SIGNS.length/2)*64;
 let signAtlas=null;
 
@@ -456,7 +456,8 @@ function buildGrounds(){
   for(let i=0;i<60;i++){
     const x=sr(2500,3480),z=sr(1505,1760);
     if(nearRail(x,z,30)||(x>3030&&x<3420)||(x>2500&&x<2625&&z>1650))continue;
-    s.box(x,0,z,sr(7,16),sr(3,8),sr(7,12),spick(["#8a6a45","#9b7c52","#6d6a63","#5b4a39"]),sr(0,3));
+    const w=sr(7,16),h=sr(3,8),d=sr(7,12),color=spick(["#8a6a45","#9b7c52","#6d6a63","#5b4a39"]),a=sr(0,3);
+    if(x<3445)s.box(x,0,z,w,h,d,color,a);
   }
 }
 
@@ -467,9 +468,9 @@ function buildYard(){
     s.box(3230,0,z,400,3,38,"#9b9588",0,"#aaa497");
     for(let x=3060;x<3130;x+=42){
       if(srand()<.2)continue;
-      const c=spick(colors);
-      s.box(x,3,z+sr(-4,4),38,13,13,c);
-      if(srand()<.35)s.box(x,16,z,38,13,13,spick(colors));
+      const color=spick(colors);
+      CITY.yardStock.push({x,row:z,z:z+sr(-4,4),level:0,color});
+      if(srand()<.35)CITY.yardStock.push({x,row:z,z,level:1,color:spick(colors)});
     }
   }
   for(const z of [1560,1640,1720]){
@@ -479,8 +480,24 @@ function buildYard(){
   block(2560,1700,92,60,0,2,"#b4664a");
   signQuad(layer.signs,19,2560,22,1730,70,9,0,1);
   for(let x=2680;x<2900;x+=44)s.cyl(x,0,1722,14,26,"#b8bcbc",14,"#8b9193");
-  for(let x=3040;x<3470;x+=66)CITY.lamps.push([x,1752]);
+  for(let x=3040;x<3440;x+=66)CITY.lamps.push([x,1752]);
+  buildTruckGate();
 }
+
+function buildTruckGate(){
+  const s=layer.solid,x=3470;
+  s.rect(x-12,1494,x+12,1766,.3,"#4a4b50");
+  for(const [z0,z1] of [[1479,1496],[1764,1781]])s.rect(x-12,z0,x+30,z1,1.38,"#4a4b50");
+  for(const z of [1604,1668])s.rect(x-11,z,x+11,z+2,.34,"#d9b13b");
+  s.box(x+18,0,1728,10,13,16,"#e4ddcb");
+  s.box(x+18,13,1728,13,2,19,"#8d4535");
+  wallQuad(layer.warm,faces(x+18,1728,10,16)[0],0,5,8,5,"#ffffff",.5);
+  s.box(x-13,0,1756,3,11,3,"#33363b");
+  for(const side of [-25,25])s.box(x+side,0,1764,2,34,2,"#33363b");
+  signQuad(layer.signs,23,x,29,1764,50,9,0,1);
+}
+
+const clearOfGate=([x,z])=>!(x>3440&&x<3505&&(z>1466&&z<1500||z>1758&&z<1800));
 
 function roofSign(b,index,cx,cy,cz,w,h){
   const u0=(index%2)*.5,u1=u0+.5,v1=1-Math.floor(index/2)*64/SIGN_HEIGHT,v0=v1-64/SIGN_HEIGHT;
@@ -717,6 +734,8 @@ function buildCity(){
     layer.dark.mesh(new THREE.MeshLambertMaterial({color:"#40515f"}),false)
   );
   buildStreetNames(group);
+  CITY.trees=CITY.trees.filter(clearOfGate);
+  CITY.lamps=CITY.lamps.filter(clearOfGate);
   instanceTrees(group);
   instanceLamps(group);
   GFX.scene.add(group);

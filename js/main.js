@@ -7,6 +7,7 @@ function advance(dt){
     let n=0;
     while(LOOP.acc>=1/60&&n<9&&!S.over){
       stepTraffic(1/60);
+      stepTrucks(1/60);
       step(1/60);
       stepRescue(1/60);
       stepPolice(1/60);
@@ -19,7 +20,10 @@ function advance(dt){
   }else if(UI.attract&&S.demo){
     demoTick(dt);
     if(S.over||S.t>420)startDemo();
-  }else if(UI.attract)stepTraffic(dt);
+  }else if(UI.attract){
+    stepTraffic(dt);
+    stepTrucks(dt);
+  }
 }
 
 function daylight(t,cycle){
@@ -49,6 +53,7 @@ function updateView(dt){
   updateLife(LOOP.time,moving?dt:0);
   updateTrains(UI.selected);
   updateCrane(moving?dt:0);
+  updateDock(moving?dt:0);
   updateRescue(LOOP.time,moving?dt:0);
   updatePoliceView(LOOP.time);
   updateWorks(LOOP.time);
@@ -99,6 +104,7 @@ function boot(data){
   seedTraffic(110,240);
   buildLife();
   buildCrane();
+  buildDock();
   buildRescue();
   resetRescue();
   buildWorks();

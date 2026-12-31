@@ -38,7 +38,7 @@ Depois acesse `http://localhost:8123`.
 | --- | --- |
 | Sinais | Clique na luz vermelha para liberar o trem. Ela volta a fechar quando ele passa. Se a via estiver ocupada ou reservada, o sinal não abre e o motivo aparece na tela. |
 | Desvios (AMV) | Clique no número para escolher o caminho. O traço laranja mostra para onde ele está virado. |
-| Paradas | Passageiros param na Central do Vale e, na linha de Alto Verde, também na Estação Jardim. Alguns cargueiros descarregam containers no pátio. Expressos passam direto. |
+| Paradas | Passageiros param na Central do Vale e, na linha de Alto Verde, também na Estação Jardim. Alguns cargueiros descarregam containers no pátio, e os caminhões levam os containers embora. Expressos passam direto. |
 | Passagens de nível | As cancelas fecham sozinhas. Um trem parado sobre a rua gera reclamação. |
 | Manutenção | De vez em quando um trem de reparos interdita uma via. Mande os outros trens por outra. |
 | Composições | Passageiros e expressos chegam com 3 a 6 vagões, e os trens de passageiros variam de cor. |
@@ -109,6 +109,8 @@ Para recomeçar do zero, use **Configurações > Zerar dinheiro e upgrades**.
 
 Carros e pedestres circulam pelas ruas, o guindaste trabalha no pátio e, de tempos em tempos, bombeiros, ambulância e polícia saem para atender ocorrências. É tudo cenário: não exige nenhuma ação sua.
 
+Ao lado do pátio de cargas fica a entrada de caminhões. Eles chegam pela Avenida Brasil, fazem fila, são carregados pelo guindaste e saem pela Rua dos Ferroviários, tirando os containers do mapa. Quando um trem chega para descarregar, o guindaste dá prioridade a ele.
+
 Quando as cancelas começam a fechar, o sino da passagem de nível toca. Ele, as sirenes e o alarme de incêndio ficam mais fortes quando a câmera está perto. Para trocar um som, substitua o arquivo de mesmo nome em `assets/sounds/`. Os pontos de repetição de `police.mp3`, `housealarm.mp3` e `trainsignal.mp3` são definidos em `js/sounds.js` e podem precisar de ajuste.
 
 ## Estrutura do projeto
@@ -131,9 +133,9 @@ Machino/
 | `main.js`, `menu.js`, `interface.js` | Ciclo do jogo, menus, painel e atalhos |
 | `map.js`, `railway.js`, `repair.js` | Mapa, regras da ferrovia e trem de reparos |
 | `economy.js`, `dispatcher.js` | Dinheiro, upgrades e Estação Central Automática |
-| `traffic.js`, `emergency.js`, `police.js` | Trânsito, bombeiros, ambulância e polícia |
+| `traffic.js`, `trucks.js`, `emergency.js`, `police.js` | Trânsito, caminhões de carga, bombeiros, ambulância e polícia |
 | `base3d.js`, `city.js`, `tracks.js`, `camera.js` | Cena 3D, cidade, trilhos e câmera |
-| `vehicles.js`, `rollingstock.js`, `steam3d.js`, `trains3d.js`, `repair3d.js`, `crane.js`, `rescue3d.js`, `police3d.js` | Modelos e animações 3D |
+| `vehicles.js`, `rollingstock.js`, `steam3d.js`, `trains3d.js`, `repair3d.js`, `crane.js`, `trucks3d.js`, `rescue3d.js`, `police3d.js` | Modelos e animações 3D |
 | `music.js`, `sounds.js` | Música do menu e sons dos veículos |
 | `i18n.js` | Textos em português e inglês |
 

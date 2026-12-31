@@ -361,6 +361,7 @@ function beginShift(){
 
 function demoTick(dt){
   stepTraffic(dt);
+  stepTrucks(dt);
   step(dt);
   stepRescue(dt);
   stepPolice(dt);

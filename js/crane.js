@@ -1,7 +1,8 @@
 "use strict";
 const BOX_COLORS=["#b0452f","#2d6f8f","#c98a1e","#4a7d46","#8a8f96","#7a3b6d","#23506f","#a3342b"];
 const PLATFORMS=[1600,1680];
-const CRANE={x:3210,z:1610,y:52,home:{x:3210,z:1610},job:null,yard:new Map(),shift:null,view:null};
+const CRANE={x:3210,z:1610,y:52,home:{x:3210,z:1610},job:null,haul:null,turn:0,yard:new Map(),shift:null,view:null};
+const LOAD_TIME=5;
 const boxCache={};
 
 function containerGeometry(color){
@@ -23,7 +24,7 @@ function containerMesh(color){
 function buildCrane(){
   const steel="#d99a20",girder="#e0a526";
   const rails=new Builder();
-  for(const z of [1534,1748])rails.box(3262,0,z,330,1.6,4,"#5b5f66");
+  for(const z of [1534,1748])rails.box(3299,0,z,404,1.6,4,"#5b5f66");
   GFX.scene.add(rails.mesh(GFX.solid,false));
 
   const frame=new Builder();
@@ -75,12 +76,26 @@ function buildCrane(){
 function clearYard(){
   for(const stack of CRANE.yard.values())for(const m of stack)GFX.scene.remove(m);
   CRANE.yard.clear();
-  Object.assign(CRANE,{x:CRANE.home.x,z:CRANE.home.z,y:52,job:null});
+  Object.assign(CRANE,{x:CRANE.home.x,z:CRANE.home.z,y:52,job:null,haul:null,turn:0});
   if(CRANE.view)CRANE.view.load.visible=false;
+  for(const b of CITY.yardStock)addBox(b.row+":"+columnOf(b.x),b.color,b.x,3+b.level*11.6,b.z);
+}
+
+const columnOf=x=>Math.round((x-3165)/41);
+const yardCount=()=>{let n=0;for(const stack of CRANE.yard.values())n+=stack.length;return n};
+
+function addBox(key,color,x,y,z){
+  let stack=CRANE.yard.get(key);
+  if(!stack)CRANE.yard.set(key,stack=[]);
+  const m=containerMesh(color);
+  m.position.set(x,y,z);
+  m.userData.color=color;
+  stack.push(m);
+  GFX.scene.add(m);
 }
 
 function yardSlot(x,fromZ){
-  const column=Math.round((x-3165)/41);
+  const column=columnOf(x);
   const depth=z=>(CRANE.yard.get(z+":"+column)||[]).length;
   let z=PLATFORMS[0];
   if(fromZ>1680)z=PLATFORMS[1];
@@ -91,16 +106,12 @@ function yardSlot(x,fromZ){
 function dropBox(job){
   if(job.placed)return;
   job.placed=true;
-  let stack=CRANE.yard.get(job.slot.key);
-  if(!stack)CRANE.yard.set(job.slot.key,stack=[]);
+  const stack=CRANE.yard.get(job.slot.key)||[];
   if(stack.length>=2){
     GFX.scene.remove(stack.shift());
     stack.forEach((m,i)=>m.position.y=3+i*11.6);
   }
-  const m=containerMesh(job.color);
-  m.position.set(job.slot.x,3+stack.length*11.6,job.slot.z);
-  stack.push(m);
-  GFX.scene.add(m);
+  addBox(job.slot.key,job.color,job.slot.x,3+stack.length*11.6,job.slot.z);
 }
 
 const ease=u=>{const k=Math.max(0,Math.min(1,u));return k*k*(3-2*k)};
@@ -109,6 +120,52 @@ const mixTo=(a,b,k)=>a+(b-a)*k;
 
 function boxOrder(tr,view){
   return tr.flip?view.boxes:[...view.boxes].reverse();
+}
+
+function nearestBox(){
+  let best=null;
+  for(const stack of CRANE.yard.values()){
+    const mesh=stack[stack.length-1];
+    if(mesh&&(!best||mesh.position.x>best.mesh.position.x))best={stack,mesh};
+  }
+  return best;
+}
+
+function startHaul(truck){
+  const box=nearestBox();
+  if(!box)return;
+  CRANE.haul={truck,stack:box.stack,mesh:box.mesh,color:box.mesh.userData.color,u:0,lifted:false,from:{x:CRANE.x,z:CRANE.z,y:CRANE.y}};
+}
+
+function liftBox(haul){
+  if(haul.lifted)return;
+  haul.lifted=true;
+  const i=haul.stack.indexOf(haul.mesh);
+  if(i>=0)haul.stack.splice(i,1);
+  GFX.scene.remove(haul.mesh);
+}
+
+function finishHaul(){
+  const haul=CRANE.haul;
+  if(haul.lifted)haul.truck.load=haul.truck.cargo=haul.color;
+  CRANE.haul=null;
+}
+
+function stepHaul(dt){
+  const h=CRANE.haul;
+  h.u=Math.min(1,h.u+dt/(LOAD_TIME*turnaround()));
+  const u=h.u,at=h.mesh.position;
+  CRANE.x=mixTo(mixTo(h.from.x,at.x,span(u,0,.24)),DOCK.x,span(u,.52,.74));
+  CRANE.z=mixTo(mixTo(h.from.z,at.z,span(u,0,.24)),DOCK.load,span(u,.52,.74));
+  let y=mixTo(h.from.y,52,span(u,0,.2));
+  y=mixTo(y,at.y+11.6,span(u,.24,.38));
+  y=mixTo(y,52,span(u,.4,.52));
+  y=mixTo(y,DOCK.bed+11.6,span(u,.74,.86));
+  CRANE.y=mixTo(y,52,span(u,.9,1));
+  CRANE.turn=span(u,.52,.74)*(1-span(u,.9,1));
+  if(u>=.39)liftBox(h);
+  if(u>=.87)h.truck.load=h.color;
+  if(u>=1)finishHaul();
 }
 
 function updateCrane(dt){
@@ -134,6 +191,12 @@ function updateCrane(dt){
     const owner=trainById(job.train);
     if(owner&&(owner.unloaded||owner.dwell/unloadTime()*6>=job.index+1))dropBox(job);
   }
+  if(working&&CRANE.haul)finishHaul();
+  if(!working&&!CRANE.haul){
+    const truck=waitingTruck();
+    if(truck)startHaul(truck);
+  }
+  if(!CRANE.haul)CRANE.turn=Math.max(0,CRANE.turn-dt*2);
   if(working){
     const view=TRAINVIEW.get(active),b=boxOrder(active,view)[index];
     const wx=b.car.position.x,wz=b.car.position.z;
@@ -149,6 +212,10 @@ function updateCrane(dt){
     CRANE.y=mixTo(y,52,span(u,.88,1));
     if(u>=.38&&u<.86)carried=j.color;
     if(u>=.86)dropBox(j);
+  }else if(CRANE.haul){
+    const h=CRANE.haul;
+    stepHaul(dt*UI.speed);
+    if(h.lifted&&h.u<.87)carried=h.color;
   }else{
     const k=Math.min(1,dt*1.6);
     CRANE.x=mixTo(CRANE.x,CRANE.home.x,k);
@@ -159,7 +226,13 @@ function updateCrane(dt){
   v.gantry.position.x=CRANE.x;
   v.trolley.position.z=CRANE.z;
   v.spreader.position.y=CRANE.y;
-  for(const c of v.cables)c.scale.y=Math.max(1,72-CRANE.y-2);
+  const turn=CRANE.turn*Math.PI/2;
+  v.spreader.rotation.y=turn;
+  v.cables.forEach((c,i)=>{
+    const side=i?10:-10;
+    c.position.set(Math.cos(turn)*side,72,-Math.sin(turn)*side);
+    c.scale.y=Math.max(1,72-CRANE.y-2);
+  });
   v.load.visible=!!carried;
   if(carried)v.load.geometry=containerGeometry(carried);
 }
