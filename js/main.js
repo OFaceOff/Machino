@@ -22,10 +22,18 @@ function advance(dt){
   }else if(UI.attract)stepTraffic(dt);
 }
 
+function daylight(t,cycle){
+  const level=.2+.8*t/540;
+  if(!cycle)return Math.min(1,level);
+  const phase=level%2;
+  return phase>1?2-phase:phase;
+}
+
 function updateView(dt){
   const moving=!UI.paused||UI.attract;
   if(moving)LOOP.time+=dt;
-  setDaylight(SETTINGS.light===1?0:SETTINGS.light===2?1:.2+.8*Math.min(1,S.t/540));
+  setDaylight(SETTINGS.light===1?0:SETTINGS.light===2?1:daylight(S.t,S.endless));
+  moveCamera(dt);
   const sel=UI.selected&&trainById(UI.selected);
   if(UI.selected&&!sel){UI.selected=null;CAM.follow=false}
   if(CAM.follow&&sel&&!sel.outside){
@@ -76,6 +84,7 @@ function fail(key){
 
 function boot(data){
   loadSettings();
+  loadBank();
   if(!window.THREE)return fail("noThree");
   try{setupGraphics($("map"))}catch(e){return fail("noWebgl")}
   const saved=data&&data.v===5&&data.S&&!data.S.demo?data.S:null;
@@ -106,6 +115,7 @@ function boot(data){
   if(saved&&S.over)endShift();
   else if(saved&&S.live){
     SETTINGS.freq=S.freq;
+    SETTINGS.endless=!!S.endless;
     UI.attract=false;
     UI.paused=false;
     updatePanel();

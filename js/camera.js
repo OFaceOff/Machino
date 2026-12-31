@@ -62,6 +62,26 @@ function homeView(){
   applyCamera();
 }
 
+const PAN_KEYS={w:[0,-1],arrowup:[0,-1],s:[0,1],arrowdown:[0,1],a:[-1,0],arrowleft:[-1,0],d:[1,0],arrowright:[1,0]};
+const TURN_KEYS={q:-1,e:1};
+const HELD=new Set();
+
+function moveCamera(dt){
+  let dx=0,dz=0,turn=0;
+  for(const k of HELD){
+    if(PAN_KEYS[k]){dx+=PAN_KEYS[k][0];dz+=PAN_KEYS[k][1]}
+    else turn+=TURN_KEYS[k];
+  }
+  if(turn)CAM.yaw+=Math.sign(turn)*1.7*dt;
+  dx=Math.sign(dx);
+  dz=Math.sign(dz);
+  if(!dx&&!dz)return;
+  const d=CAM.dist*.8*dt/Math.hypot(dx,dz);
+  CAM.x+=(dx*Math.cos(CAM.yaw)+dz*Math.sin(CAM.yaw))*d;
+  CAM.z+=(dz*Math.cos(CAM.yaw)-dx*Math.sin(CAM.yaw))*d;
+  CAM.follow=false;
+}
+
 function setupControls(canvas,onTap){
   const pointers=new Map();
   let moved=false,origin=null,rotating=false;

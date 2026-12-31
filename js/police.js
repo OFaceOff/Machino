@@ -258,7 +258,7 @@ function endPolice(){
 function stepPolice(dt){
   const run=POLICE.run;
   if(!run){
-    if(S.t>=SHIFT)return;
+    if(!S.endless&&S.t>=SHIFT)return;
     POLICE.wait-=dt;
     if(POLICE.wait<=0){
       const type=rnd(POLICE_SCENES.filter(t=>t!==POLICE.last));

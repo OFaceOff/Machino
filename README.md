@@ -15,7 +15,8 @@ No Machino você é o controlador de tráfego ferroviário de uma cidade inteira
 - Grátis, sem anúncios, sem rastreio e sem conta
 - Roda no navegador, sem instalar nada, e funciona sem internet
 - Disponível em português e inglês
-- Configurações e recordes ficam salvos apenas no seu navegador
+- Turno de 10 minutos ou modo interminável, com dinheiro e loja de upgrades
+- Configurações, recordes, dinheiro e upgrades ficam salvos apenas no seu navegador
 
 ## Como jogar
 
@@ -44,20 +45,44 @@ Depois acesse `http://localhost:8123`.
 | Trem comemorativo | Uma vez por turno, em um momento sorteado, o EP 2027 aparece: uma grande locomotiva a vapor puxando os números 2, 0, 2 e 7 enfeitados. |
 | Fim do turno | O turno dura cerca de 10 minutos na velocidade 1x. Três colisões encerram o jogo antes. |
 
+### Tipos de partida
+
+- **Turno:** cerca de 10 minutos, com recorde. Três colisões encerram o turno.
+- **Interminável:** sem tempo limite e sem fim por colisões. As colisões continuam custando dinheiro. Para terminar, abra o menu e escolha **Encerrar partida**.
+
 ### Modos
 
-- **Assistido:** recusa sinais perigosos, mostra a rota e o próximo passo, e o botão **Preparar rota** faz uma etapa por você (custa 10 pontos).
+- **Assistido:** recusa sinais perigosos, mostra a rota e o próximo passo, e o botão **Preparar rota** faz uma etapa por você (custa R$ 10).
 - **Operador:** sem proteção e sem dicas. Um sinal aberto na hora errada causa colisão.
 
 ### Frequência dos trens
 
 Calma, Normal, Alta ou Intensa. Pode ser escolhida ao começar o turno ou alterada durante o jogo.
 
+## Dinheiro e loja
+
+Cada entrega rende dinheiro, e cada erro custa: saída errada, parada esquecida, colisão, reclamação na passagem de nível e trem recolhido. O caixa nunca fica negativo e vale para todas as partidas. A loja abre pelo botão **Loja**, pelo menu ou pela tecla `U`.
+
+| Upgrade | Efeito | Preço |
+| --- | --- | --- |
+| Estação Central Automática | Abre os sinais e vira os desvios sozinha. Pode ser ligada e desligada (tecla `O`) | R$ 10.000 |
+| Tarifas melhores | Cada entrega paga 15% a mais por nível | R$ 1.500, 3.500 e 7.000 |
+| Locomotivas potentes | Trens 10% mais rápidos por nível | R$ 1.200, 2.500 e 5.000 |
+| Embarque e guindaste turbo | Paradas e descargas 30% mais rápidas por nível | R$ 1.000 e 2.500 |
+| Freio anticolisão | Os trens freiam antes de bater | R$ 4.500 |
+| Seguro ferroviário | Colisões, multas e reboques custam a metade | R$ 2.000 |
+| Equipe de manutenção extra | A via interditada é liberada na metade do tempo | R$ 1.500 |
+| Patrocínio 2027 | O trem comemorativo passa mais vezes e paga o dobro | R$ 4.000 |
+
+A Central Automática usa o intertravamento mesmo no modo Operador, evita admitir trens quando a malha está cheia e, se um deles ficar travado por muito tempo, manda recolher. Partidas em que ela foi usada não contam como recorde.
+
+Para recomeçar do zero, use **Configurações > Zerar dinheiro e upgrades**.
+
 ## Controles
 
 | Ação | Mouse e teclado | Toque |
 | --- | --- | --- |
-| Mover a câmera | Arrastar ou setas | Arrastar |
+| Mover a câmera | Arrastar, `W` `A` `S` `D` ou setas | Arrastar |
 | Aproximar e afastar | Roda do mouse, `+` e `-` | Pinça |
 | Girar | Botão direito, `Q` e `E` | Girar com dois dedos |
 
@@ -66,14 +91,17 @@ Calma, Normal, Alta ou Intensa. Pode ser escolhida ao começar o turno ou altera
 | `Espaço` | Pausar |
 | `1` `2` `3` | Velocidade do jogo |
 | `Tab` | Próximo trem |
-| `A` | Preparar rota (modo Assistido) |
+| `F` | Focar e acompanhar o trem selecionado (ou o mais próximo) |
+| `P` | Preparar rota (modo Assistido) |
 | `H` | Segurar ou liberar o trem |
 | `R` | Inverter o sentido |
-| `C` | Seguir o trem |
-| `F` | Ver o mapa inteiro |
+| `C` | Seguir ou soltar o trem |
+| `T` | Ver o mapa inteiro |
 | `V` | Voltar à estação |
 | `M` | Ligar ou desligar os efeitos sonoros |
 | `L` | Trocar a iluminação |
+| `U` | Abrir a loja |
+| `O` | Ligar ou desligar a Central Automática |
 | `Esc` | Desmarcar o trem ou abrir o menu |
 
 ## Cidade viva
@@ -101,6 +129,7 @@ Machino/
 | --- | --- |
 | `main.js`, `menu.js`, `interface.js` | Ciclo do jogo, menus, painel e atalhos |
 | `map.js`, `railway.js`, `repair.js` | Mapa, regras da ferrovia e trem de reparos |
+| `economy.js`, `dispatcher.js` | Dinheiro, upgrades e Estação Central Automática |
 | `traffic.js`, `emergency.js`, `police.js` | Trânsito, bombeiros, ambulância e polícia |
 | `base3d.js`, `city.js`, `tracks.js`, `camera.js` | Cena 3D, cidade, trilhos e câmera |
 | `vehicles.js`, `rollingstock.js`, `steam3d.js`, `trains3d.js`, `repair3d.js`, `crane.js`, `rescue3d.js`, `police3d.js` | Modelos e animações 3D |

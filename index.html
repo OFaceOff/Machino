@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>Machino</title>
-<meta name="claude:search" content="Machino é um jogo de controle ferroviário em 3D visto de cima, em português e inglês, com tela de abertura, configurações e frequência dos trens ajustável. O jogador vira desvios, abre sinais, segura e inverte trens numa cidade viva, com passagens de nível, bombeiros, ambulância, polícia, trem de reparos e guindaste no pátio.">
+<meta name="claude:search" content="Machino é um jogo de controle ferroviário em 3D visto de cima, em português e inglês, com turno ou modo interminável, dinheiro, loja de upgrades e Estação Central Automática. O jogador vira desvios, abre sinais, segura e inverte trens numa cidade viva, com passagens de nível, bombeiros, ambulância, polícia, trem de reparos e guindaste no pátio.">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <link rel="icon" type="image/svg+xml" href="assets/icon.svg">
 <link rel="stylesheet" href="style.css">
@@ -11,10 +11,10 @@
 <body>
 <div id="app">
   <header>
-    <div class="brand"><img src="assets/icon.svg" alt="" width="30" height="30"><strong>Machino</strong><span id="version">v1.1.0</span></div>
+    <div class="brand"><img src="assets/icon.svg" alt="" width="30" height="30"><strong>Machino</strong><span id="version">v2.0.0</span></div>
     <dl class="stats">
       <div><dt data-i18n="clock">Hora</dt><dd id="clock">16:30</dd></div>
-      <div><dt data-i18n="score">Pontos</dt><dd id="score">0</dd></div>
+      <div><dt data-i18n="cash">Caixa</dt><dd id="score">R$ 0</dd></div>
       <div><dt data-i18n="delivered">Entregues</dt><dd id="done">0</dd></div>
       <div><dt data-i18n="incidents">Ocorrências</dt><dd id="inc">0/3</dd></div>
     </dl>
@@ -25,6 +25,8 @@
       <button type="button" data-speed="3" aria-pressed="false">3x</button>
       <button id="freq" type="button">Frequência: normal</button>
       <button id="mute" type="button">Som: sim</button>
+      <button id="auto" type="button" aria-pressed="false" hidden>Auto</button>
+      <button id="shop" type="button" data-i18n="shop">Loja</button>
       <button id="menu" type="button" data-i18n="menu">Menu</button>
     </div>
   </header>
@@ -53,7 +55,7 @@
           <button id="hold" type="button" disabled>Segurar</button>
           <button id="rev" type="button" data-i18n="reverse" disabled>Inverter</button>
           <button id="follow" type="button" data-i18n="follow" disabled>Seguir</button>
-          <button id="tow" type="button" data-i18n="tow" disabled>Recolher (-100)</button>
+          <button id="tow" type="button" disabled>Recolher</button>
         </div>
       </section>
       <section id="listWrap">
@@ -71,8 +73,10 @@
 <script src="vendor/three.min.js"></script>
 <script src="js/map.js"></script>
 <script src="js/i18n.js"></script>
+<script src="js/economy.js"></script>
 <script src="js/railway.js"></script>
 <script src="js/repair.js"></script>
+<script src="js/dispatcher.js"></script>
 <script src="js/traffic.js"></script>
 <script src="js/emergency.js"></script>
 <script src="js/police.js"></script>

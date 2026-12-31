@@ -90,14 +90,14 @@ function driveRepair(tr,dt){
   const taken=claimedPaths(tr);
   if(n.turns.some(k=>S.resN[k]&&S.resN[k].tr!==tr.id||spans(k,tr)||[...taken].some(e=>E[e].a===k||E[e].b===k)))return;
   for(const k of n.turns)S.sw[k]=1-S.sw[k];
-  if(!clearFor(tr,n.signal)||openSignal(n.signal))for(const k of n.turns)S.sw[k]=1-S.sw[k];
+  if(!clearFor(tr,n.signal)||autoOn()&&!avoidsGridlock(tr,n.signal)||openSignal(n.signal))for(const k of n.turns)S.sw[k]=1-S.sw[k];
 }
 
 function stepRepair(dt){
   const tr=S.trains.find(isRepair);
   if(!tr){
     S.work=null;
-    if(S.t>=SHIFT-150)return;
+    if(!S.endless&&S.t>=SHIFT-150)return;
     S.workWait-=dt;
     if(S.workWait<=0&&!spawnRepair())S.workWait=6;
     return;

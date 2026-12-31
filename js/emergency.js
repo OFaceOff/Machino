@@ -206,7 +206,7 @@ function placeUnit(unit){
 function stepRescue(dt){
   const run=RESCUE.run;
   if(!run){
-    if(S.t>=SHIFT)return;
+    if(!S.endless&&S.t>=SHIFT)return;
     RESCUE.wait-=dt;
     if(RESCUE.wait<=0){
       startRescue(Math.random()<.5?"fire":"ambulance");

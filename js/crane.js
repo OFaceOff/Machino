@@ -118,21 +118,21 @@ function updateCrane(dt){
   const working=!!active&&!active.outside&&active.dwell>0&&active.v<1&&TRAINVIEW.has(active);
   let carried=null,index=-1,u=0;
   if(working){
-    const p=Math.min(5.999,active.dwell/UNLOAD_TIME*6);
+    const p=Math.min(5.999,active.dwell/unloadTime()*6);
     index=Math.floor(p);
     u=p-index;
   }
   for(const tr of S.trains){
     const view=TRAINVIEW.get(tr);
     if(!view||!view.boxes)continue;
-    let taken=tr.unloaded?6:Math.min(6,Math.floor(tr.dwell/UNLOAD_TIME*6));
+    let taken=tr.unloaded?6:Math.min(6,Math.floor(tr.dwell/unloadTime()*6));
     if(working&&tr===active)taken=index+(u>=.38?1:0);
     boxOrder(tr,view).forEach((b,i)=>b.mesh.visible=i>=taken);
   }
   const job=CRANE.job;
   if(job&&!job.placed){
     const owner=trainById(job.train);
-    if(owner&&(owner.unloaded||owner.dwell/UNLOAD_TIME*6>=job.index+1))dropBox(job);
+    if(owner&&(owner.unloaded||owner.dwell/unloadTime()*6>=job.index+1))dropBox(job);
   }
   if(working){
     const view=TRAINVIEW.get(active),b=boxOrder(active,view)[index];

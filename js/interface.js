@@ -302,9 +302,9 @@ function routeLine(tr){
 
 function updatePanel(){
   setText($("clock"),clockText(S.t));
-  setText($("score"),String(S.score));
+  setText($("score"),money(BANK.money));
   setText($("done"),String(S.done));
-  setText($("inc"),S.inc+"/3");
+  setText($("inc"),S.endless?String(S.inc):S.inc+"/3");
   for(const [id,row] of UI.rows)if(!trainById(id)){row.li.remove();UI.rows.delete(id)}
   for(const tr of S.trains){
     let row=UI.rows.get(tr.id);
@@ -336,6 +336,7 @@ function updatePanel(){
   $("follow").disabled=!sel||sel.outside;
   $("follow").setAttribute("aria-pressed",String(CAM.follow&&!!sel));
   $("tow").disabled=locked;
+  setText($("tow"),txt("tow",money(-fine(TOW_FEE))));
   let advice="";
   if(S.assist&&!S.over){
     if(sel)advice=adviceFor(sel);
@@ -385,6 +386,9 @@ function syncButtons(){
   document.querySelectorAll("[data-speed]").forEach(b=>b.setAttribute("aria-pressed",String(Number(b.dataset.speed)===UI.speed)));
   setText($("mute"),txt("soundBtn",!SETTINGS.muted));
   setText($("freq"),txt("freqBtn",S&&!S.demo?S.freq:SETTINGS.freq));
+  $("auto").hidden=!BANK.up.station;
+  $("auto").setAttribute("aria-pressed",String(BANK.auto));
+  setText($("auto"),txt("autoBtn",BANK.auto));
 }
 
 function applyLanguage(){
@@ -411,9 +415,8 @@ function actRoute(){
   if(!t||!S.assist||t.crash||S.over||isRepair(t))return;
   const before=S.log[0];
   if(autoRoute(t,false)){
-    S.score-=10;
-    const p=t.outside?N[PORTALS[t.from].node]:carPos(t,t.s-TL/2);
-    if(p)HOOKS.pop(clamp(p.x,70,W-70),clamp(p.z,60,H-60),"-10",false);
+    const p=(!t.outside&&carPos(t,t.s-TL/2))||N[PORTALS[t.from].node];
+    payFee(ROUTE_FEE,clamp(p.x,70,W-70),clamp(p.z,60,H-60));
   }else if(S.log[0]===before)radio(["nothing",t.id]);
   updatePanel();
 }
@@ -424,13 +427,35 @@ function actFollow(){
   if(CAM.follow){CAM.dist=Math.min(CAM.dist,900);applyCamera()}
   updatePanel();
 }
+function actFocus(){
+  let t=selectedTrain();
+  if(!t){
+    let best=Infinity;
+    for(const o of S.trains){
+      if(o.outside)continue;
+      const p=carPos(o,o.s-TL);
+      const d=p?Math.hypot(p.x-CAM.x,p.z-CAM.z):Infinity;
+      if(d<best){best=d;t=o}
+    }
+    t=t||S.trains[0];
+  }
+  if(!t)return;
+  UI.selected=t.id;
+  const p=(!t.outside&&carPos(t,t.s-TL))||N[PORTALS[t.from].node];
+  Object.assign(CAM,{x:p.x,z:p.z,dist:Math.min(CAM.dist,620),follow:true});
+  applyCamera();
+  updatePanel();
+}
+function actAuto(){
+  if(!BANK.up.station)return;
+  setAuto(!BANK.auto);
+  syncButtons();
+  updatePanel();
+}
 function actTow(){
   const t=selectedTrain();
   if(!t||t.crash||isRepair(t))return;
-  const p=(!t.outside&&carPos(t,t.s-TL/2))||N[PORTALS[t.from].node];
-  addScore(-100,clamp(p.x,70,W-70),clamp(p.z,60,H-60));
-  radio([t.outside?"entryRefused":"towed",t.id],"bad");
-  removeTrain(t);
+  towTrain(t);
   UI.selected=null;
   CAM.follow=false;
   updatePanel();
@@ -472,6 +497,8 @@ function bindUI(){
   $("mute").onclick=toggleSound;
   $("freq").onclick=cycleFrequency;
   $("menu").onclick=openPause;
+  $("shop").onclick=openShop;
+  $("auto").onclick=actAuto;
   $("hold").onclick=actHold;
   $("rev").onclick=actReverse;
   $("route").onclick=actRoute;
@@ -485,7 +512,8 @@ function bindUI(){
       if(k==="escape"){ev.preventDefault();goBack()}
       return;
     }
-    if(k===" "){ev.preventDefault();togglePause()}
+    if(PAN_KEYS[k]||TURN_KEYS[k]){ev.preventDefault();HELD.add(k)}
+    else if(k===" "){ev.preventDefault();togglePause()}
     else if(k==="1"||k==="2"||k==="3"){UI.speed=Number(k);syncButtons()}
     else if(k==="tab"){
       if(!S.trains.length)return;
@@ -496,28 +524,23 @@ function bindUI(){
     }
     else if(k==="h")actHold();
     else if(k==="r")actReverse();
-    else if(k==="a")actRoute();
+    else if(k==="p")actRoute();
     else if(k==="c")actFollow();
     else if(k==="m")toggleSound();
     else if(k==="l")setOption("light",(SETTINGS.light+1)%3);
-    else if(k==="f")overview();
+    else if(k==="f")actFocus();
+    else if(k==="t")overview();
+    else if(k==="u")openShop();
+    else if(k==="o")actAuto();
     else if(k==="v")homeView();
-    else if(k==="q"){CAM.yaw-=.2;applyCamera()}
-    else if(k==="e"){CAM.yaw+=.2;applyCamera()}
     else if(k==="+"||k==="=")zoomAt(CAM.width/2,CAM.height/2,1.2);
     else if(k==="-")zoomAt(CAM.width/2,CAM.height/2,1/1.2);
-    else if(k.startsWith("arrow")){
-      ev.preventDefault();
-      const dx=k==="arrowleft"?-1:k==="arrowright"?1:0,dz=k==="arrowup"?-1:k==="arrowdown"?1:0,d=CAM.dist*.08;
-      CAM.x+=(dx*Math.cos(CAM.yaw)+dz*Math.sin(CAM.yaw))*d;
-      CAM.z+=(dz*Math.cos(CAM.yaw)-dx*Math.sin(CAM.yaw))*d;
-      CAM.follow=false;
-      applyCamera();
-    }
     else if(k==="escape"){
       if(UI.selected)selectTrain(null,false);
       else openPause();
     }
   });
+  addEventListener("keyup",ev=>HELD.delete(ev.key.toLowerCase()));
+  addEventListener("blur",()=>HELD.clear());
   new ResizeObserver(resize).observe($("stage"));
 }

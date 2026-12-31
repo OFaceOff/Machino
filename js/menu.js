@@ -1,6 +1,6 @@
 "use strict";
-const SETTINGS={lang:"",freq:1,muted:false,music:true,light:0,quality:1,assist:true};
-const MENU={screen:"",parent:"title",camera:null,sway:0,think:0};
+const SETTINGS={lang:"",freq:1,muted:false,music:true,light:0,quality:1,assist:true,endless:false};
+const MENU={screen:"",parent:"title",camera:null,sway:0,think:0,from:"",resume:false,wipe:false};
 const SETTINGS_KEY="machino-settings";
 const STILL=typeof matchMedia==="function"?matchMedia("(prefers-reduced-motion: reduce)"):{matches:false};
 
@@ -69,16 +69,17 @@ const SCREENS={
     const list=dom("nav",{class:"menulist"});
     if(shiftRunning())list.append(action(txt("continueShift"),resumeShift,"primary"),action(txt("newShift"),()=>showScreen("setup")));
     else list.append(action(txt("play"),()=>showScreen("setup"),"primary"));
-    list.append(action(txt("settings"),()=>showScreen("settings")),action(txt("howTo"),()=>showScreen("help")));
-    const foot=dom("div",{class:"herofoot"},languageChoices(),dom("span",{},$("version").textContent));
+    list.append(action(txt("shop"),openShop),action(txt("settings"),()=>showScreen("settings")),action(txt("howTo"),()=>showScreen("help")));
+    const foot=dom("div",{class:"herofoot"},languageChoices(),dom("span",{},$("version").textContent+" · by: Face Off"));
     return [dom("img",{class:"logo",src:"assets/logo.svg",alt:"Machino",width:"620",height:"300"}),dom("p",{class:"tagline"},txt("tagline")),list,foot];
   },
   setup(){
     return [
       dom("h1",{},txt("newShift")),
+      choices("endless",txt("gameType"),[[false,txt("gameNames")[0]],[true,txt("gameNames")[1]]],txt("gameNotes")[SETTINGS.endless?1:0]),
       choices("assist",txt("mode"),[[true,txt("modeNames")[1]],[false,txt("modeNames")[0]]],txt("modeNotes")[SETTINGS.assist?1:0]),
       frequencyChoices(),
-      dom("p",{class:"best"},txt("best",record(SETTINGS.assist,SETTINGS.freq))),
+      SETTINGS.endless?null:dom("p",{class:"best"},txt("best",money(record(SETTINGS.assist,SETTINGS.freq)))),
       shiftRunning()?dom("p",{class:"warning"},txt("discard")):null,
       dom("div",{class:"row actions"},action(txt("back"),goBack),action(txt("start"),beginShift,"primary"))
     ];
@@ -92,6 +93,7 @@ const SCREENS={
       choices("muted",txt("sound"),[[false,txt("on")],[true,txt("off")]]),
       choices("light",txt("lighting"),txt("lightNames").map((name,i)=>[i,name])),
       choices("quality",txt("graphics"),[[1,txt("graphicsNames")[1]],[0,txt("graphicsNames")[0]]]),
+      dom("div",{class:"field"},dom("span",{class:"label"},txt("progress")),action(txt(MENU.wipe?"resetConfirm":"reset"),wipeProgress,"danger")),
       dom("div",{class:"row actions"},action(txt("back"),goBack,"primary"))
     ];
   },
@@ -111,29 +113,99 @@ const SCREENS={
       dom("h1",{},txt("paused")),
       dom("nav",{class:"menulist"},
         action(txt("resume"),resumeShift,"primary"),
+        action(txt("shop"),openShop),
+        S.endless?action(txt("finish"),finishShift):null,
         action(txt("settings"),()=>showScreen("settings")),
         action(txt("howTo"),()=>showScreen("help")),
         action(txt("mainMenu"),openTitle))
     ];
   },
   end(){
-    const closed=S.inc>=3,table=dom("table",{});
-    for(const [name,value] of [[txt("score"),S.score],[txt("endDelivered"),S.done],[txt("incidents"),S.inc],[txt("endBest",S.assist,S.freqPeak),record(S.assist,S.freqPeak)]])
-      table.append(dom("tr",{},dom("td",{},name),dom("td",{},String(value))));
+    const closed=!S.endless&&S.inc>=3,table=dom("table",{});
+    const rows=[[txt("endEarnings"),money(S.score)],[txt("endDelivered"),S.done],[txt("incidents"),S.inc]];
+    if(!S.endless&&!S.usedAuto)rows.push([txt("endBest",S.assist,S.freqPeak),money(record(S.assist,S.freqPeak))]);
+    rows.push([txt("cash"),money(BANK.money)]);
+    for(const [name,value] of rows)table.append(dom("tr",{},dom("td",{},name),dom("td",{},String(value))));
     return [
-      dom("h1",{},txt(closed?"endStopped":"endDone")),
-      dom("p",{},txt(closed?"endStoppedText":"endDoneText")),
+      dom("h1",{},txt(S.endless?"endSession":closed?"endStopped":"endDone")),
+      dom("p",{},txt(S.endless?"endSessionText":closed?"endStoppedText":"endDoneText")),
       table,
-      dom("div",{class:"row actions"},action(txt("mainMenu"),openTitle),action(txt("newShift"),()=>{MENU.parent="title";openTitle();showScreen("setup")},"primary"))
+      S.usedAuto&&!S.endless?dom("p",{class:"note"},txt("noRecord")):null,
+      dom("div",{class:"row actions"},action(txt("mainMenu"),openTitle),action(txt("shop"),openShop),action(txt("newShift"),()=>{MENU.parent="title";openTitle();showScreen("setup")},"primary"))
+    ];
+  },
+  shop(){
+    const list=dom("ul",{class:"shop"});
+    for(const u of UPGRADES){
+      const level=BANK.up[u.key]||0,max=u.prices.length,price=u.prices[level];
+      const [name,text]=txt("upgrades")[u.key];
+      let control;
+      if(price!==undefined){
+        control=action(txt("buy",money(price)),()=>purchase(u.key),"buy");
+        control.disabled=BANK.money<price;
+      }else if(u.key==="station"){
+        control=action(txt("autoState",BANK.auto),()=>{setAuto(!BANK.auto);syncButtons();showScreen("shop")});
+        control.setAttribute("aria-pressed",String(BANK.auto));
+      }else control=dom("span",{class:"owned"},txt(max>1?"maxed":"owned"));
+      list.append(dom("li",{class:level?"has":""},dom("b",{},name),max>1?dom("small",{},txt("level",level,max)):null,dom("p",{},text),control));
+    }
+    return [
+      dom("h1",{},txt("shop")),
+      dom("p",{class:"best"},txt("balance",money(BANK.money))),
+      list,
+      dom("p",{class:"note"},txt("shopNote")),
+      dom("div",{class:"row actions"},action(txt("back"),goBack,"primary"))
     ];
   }
 };
+
+function purchase(key){
+  if(!buyUpgrade(key))return;
+  wakeAudio();
+  beep("good");
+  syncButtons();
+  updatePanel();
+  showScreen("shop");
+}
+
+function wipeProgress(){
+  if(MENU.wipe){
+    resetBank();
+    syncButtons();
+    updatePanel();
+  }
+  MENU.wipe=!MENU.wipe;
+  showScreen("settings");
+}
+
+function openShop(){
+  if(MENU.screen==="shop")return;
+  if(MENU.screen)MENU.from=MENU.screen;
+  else{
+    if(!shiftRunning())return;
+    MENU.from="game";
+    MENU.resume=!UI.paused;
+    MENU.parent="pause";
+    UI.paused=true;
+    UI.attract=false;
+  }
+  showScreen("shop");
+  syncButtons();
+}
+
+function finishShift(){
+  S.over=true;
+  closeMenu();
+  endShift();
+}
 
 function showScreen(name,keep){
   const overlay=$("overlay"),box=$("screen");
   const scroll=MENU.screen===name?overlay.scrollTop:0;
   MENU.screen=name;
-  box.className=name==="title"?"hero":"card";
+  if(name!=="settings")MENU.wipe=false;
+  HELD.clear();
+  box.className=name==="title"?"hero":name==="shop"?"card wide":"card";
   box.textContent="";
   box.append(...SCREENS[name]().filter(Boolean));
   overlay.dataset.screen=name;
@@ -164,9 +236,17 @@ function goBack(){
   if(MENU.screen==="setup"&&shiftRunning()){
     SETTINGS.freq=S.freq;
     SETTINGS.assist=S.assist;
+    SETTINGS.endless=!!S.endless;
     saveSettings();
   }
-  if(MENU.screen==="pause")resumeShift();
+  if(MENU.screen==="shop"){
+    if(MENU.from!=="game")showScreen(MENU.from);
+    else{
+      resumeShift();
+      if(!MENU.resume){UI.paused=true;syncButtons()}
+    }
+  }
+  else if(MENU.screen==="pause")resumeShift();
   else if(MENU.screen==="title"||MENU.screen==="end")return;
   else if(MENU.parent==="pause")showScreen("pause");
   else showScreen("title");
@@ -254,7 +334,7 @@ function resetWorld(){
 }
 
 function startShift(assist){
-  S=newState(assist,SETTINGS.freq);
+  S=newState(assist,SETTINGS.freq,SETTINGS.endless);
   S.live=true;
   resetWorld();
 }
@@ -295,7 +375,7 @@ function endShift(){
   resetPolice();
   UI.paused=true;
   UI.attract=true;
-  record(S.assist,S.freqPeak,S.score);
+  if(!S.endless&&!S.usedAuto)record(S.assist,S.freqPeak,S.score);
   MENU.parent="pause";
   showScreen("end");
   syncButtons();
