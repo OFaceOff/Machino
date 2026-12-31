@@ -207,7 +207,11 @@ function metroFront(b,lit,dir,L){
   }
 }
 
-function metroCar(b,lit,cab,L,panto){
+function metroDoorXs(cab){
+  return cab?[-12.6,-3.4,4.6].map(x=>x*cab):[-11.6,0,11.6];
+}
+
+function metroCar(b,lit,cab,L,panto,inside,leaves){
   const P=PAINT,dir=cab||1,front=cab?10:18.6,length=front+18.6,mid=dir*(front-18.6)/2;
   bogie(b,-12,2);
   bogie(b,12,2);
@@ -215,16 +219,21 @@ function metroCar(b,lit,cab,L,panto){
   b.box(4,2.9,0,4,2,10.4,P.frame);
   b.box(cab?-dir*1.6:0,4.9,0,cab?33.4:36.6,.9,12.6,P.frame);
   shell(b,[[-18.6,-18.6,5.6,14.2,6.6,.9],[front,front,5.6,14.2,6.6,.9]],L.body,L.roof,dir);
-  const doors=cab?[-12.6,-3.4,4.6]:[-11.6,0,11.6];
   const windows=cab?[[-17,2.2],[-8,4],[.6,3.2]]:[[-16.2,2.8],[-5.8,5],[5.8,5],[16.2,2.8]];
   for(const side of [-1,1]){
     if(!L.sweep)for(const y of [6.5,7.3,8.1,12.9])b.box(mid,y,side*6.61,length-.3,.18,.05,L.rib);
     else b.box(mid,12.6,side*6.62,length-.1,.75,.06,L.nose);
-    for(const x of doors){
-      b.box(dir*x,5.9,side*6.64,4.3,7.2,.06,L.rib);
-      b.box(dir*x,6,side*6.66,3.9,6.9,.06,L.door);
-      b.box(dir*x,6,side*6.7,.24,6.9,.04,"#50545b");
-      for(const dx of [-1,1])lit.box(dir*x+dx,9.1,side*6.71,1.15,3.1,.04,P.glass);
+    for(const x of metroDoorXs(cab)){
+      b.box(x,5.9,side*6.64,4.3,7.2,.06,L.rib);
+      inside.box(x,6,side*6.66,3.8,6.8,.04,P.glass);
+      b.box(x,6,side*6.69,.3,6.8,.03,P.yellow);
+      b.box(x,6,side*6.69,3.8,.45,.03,P.rail);
+      for(const leaf of leaves){
+        if(leaf.side!==side)continue;
+        leaf.b.box(x+leaf.slide*.975,6,side*6.73,1.95,6.9,.05,L.door);
+        leaf.b.box(x+leaf.slide*.06,6,side*6.765,.12,6.9,.02,"#50545b");
+        leaf.lit.box(x+leaf.slide,9.1,side*6.775,1.15,3.1,.03,P.glass);
+      }
     }
     for(const [x,w] of windows){
       b.box(dir*x,8.9,side*6.64,w+.5,3.6,.06,"#23262c");
@@ -341,13 +350,15 @@ function flatWagon(b){
 function carModel(type,role,variant){
   const key=type+role+variant;
   if(GEO[key])return GEO[key];
-  const b=new Builder(),lit=new Builder(),load=new Builder(),glow=new Builder();
+  const b=new Builder(),lit=new Builder(),load=new Builder(),glow=new Builder(),inside=new Builder();
+  const cab=role==="head"?1:role==="tail"?-1:0;
+  const leaves=type==="px"?[[-1,-1],[-1,1],[1,-1],[1,1]].map(([side,slide])=>({side,slide,b:new Builder(),lit:new Builder()})):[];
   const lead=role==="head",tail=role==="tail";
   if(type==="mt"){
     bogie(b,-12,2);
     bogie(b,12,2);
     repairCar(b,lit,role);
-  }else if(type==="px")metroCar(b,lit,lead?1:tail?-1:0,METRO[variant%METRO.length],variant>=METRO.length);
+  }else if(type==="px")metroCar(b,lit,cab,METRO[variant%METRO.length],variant>=METRO.length,inside,leaves);
   else if(type==="bb"){
     if(lead)engineFront(b,lit);
     else if(role==="rear")engineRear(b,lit);
@@ -358,6 +369,8 @@ function carModel(type,role,variant){
   else if(role==="flat")flatWagon(b);
   else hopper(b,load,variant%3,variant>=3);
   const body=b.geometry();
-  GEO[key]={body,edges:new THREE.EdgesGeometry(body,35),lit:lit.n?lit.geometry():null,load:load.n?load.geometry():null,glow:glow.n?glow.geometry():null};
+  GEO[key]={body,edges:new THREE.EdgesGeometry(body,35),lit:lit.n?lit.geometry():null,load:load.n?load.geometry():null,glow:glow.n?glow.geometry():null,
+    inside:inside.n?inside.geometry():null,doorXs:leaves.length?metroDoorXs(cab):null,
+    leaves:leaves.map(l=>({slide:l.slide,body:l.b.geometry(),lit:l.lit.geometry()}))};
   return GEO[key];
 }

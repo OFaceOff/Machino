@@ -124,6 +124,17 @@ function commit(mesh,count){
   if(mesh.instanceColor)mesh.instanceColor.needsUpdate=true;
 }
 
+function doorSpots(train){
+  const view=TRAINVIEW.get(train),spots=[];
+  if(!view)return spots;
+  for(const car of view.cars){
+    if(!car.visible||!car.userData.doorXs)continue;
+    const sin=Math.sin(car.rotation.y),cos=Math.cos(car.rotation.y);
+    for(const x of car.userData.doorXs)for(const side of [-7.4,7.4])spots.push({x:car.position.x+x*cos+side*sin,z:car.position.z-x*sin+side*cos});
+  }
+  return spots;
+}
+
 function updatePeople(time,dt){
   let i=0;
   const skin=["#f0c8a0","#c98f65","#8a5a3b","#e3b08a"];
@@ -136,20 +147,26 @@ function updatePeople(time,dt){
     i++;
   }
   for(const c of CITY.crowds){
-    const platform=E[c.edge];
-    const boarding=S.trains.some(t=>!t.outside&&t.dwell>0&&t.path[t.path.length-1].e===c.edge);
-    c.gone=boarding?Math.min(1,c.gone+dt/3):Math.max(0,c.gone-dt/14);
+    const train=S.trains.find(t=>t.type==="px"&&!t.outside&&t.dwell>0&&t.path[t.path.length-1].e===c.edge);
+    const doors=train?doorSpots(train):[];
+    c.gone=train?Math.min(1,c.gone+dt/3):0;
     const count=c.people.length;
     c.people.forEach((p,k)=>{
-      if(i>=360||(!boarding&&k/count<c.gone))return;
-      let x=p.x,z=p.z;
-      if(boarding){
+      if(p.wait>0){
+        if(!train)p.wait-=dt;
+        return;
+      }
+      if(i>=360)return;
+      let x=p.x,z=p.z,door=null,near=90;
+      for(const d of doors){
+        const far=Math.hypot(d.x-x,d.z-z);
+        if(far<near){near=far;door=d}
+      }
+      if(door){
         const u=Math.min(1,c.gone*2);
-        const toX=c.station==="jardim"?platform.pts[0][0]:x;
-        const toZ=c.station==="jardim"?z:platform.pts[0][1];
-        x+=(toX-x)*u*.92;
-        z+=(toZ-z)*u*.92;
-        if(c.gone>.5+k/count*.5)return;
+        x+=(door.x-x)*u;
+        z+=(door.z-z)*u;
+        if(c.gone>.5+k/count*.5){p.wait=3+k/count*11;return}
       }
       place(LIFE.bodies,i,x,4.2,z,0);
       place(LIFE.heads,i,x,4.2,z,0);
