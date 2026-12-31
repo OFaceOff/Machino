@@ -446,7 +446,7 @@ function buildGrounds(){
     wallQuad(layer.warm,faces(x,z,44,28)[0],8,6,9,7,"#ffffff",.5);
     wallQuad(s,faces(x,z,44,28)[0],-10,0,7,12,"#4d3b2b",.6);
   }
-  for(let x=1812;x<2260;x+=64){CITY.lamps.push([x,1038]);CITY.lamps.push([x,1362])}
+  for(const x of [1848,1950,2016,2082,2212])for(const z of [1090,1310])CITY.lamps.push([x,z]);
   const colors=["#b0452f","#2d6f8f","#c98a1e","#4a7d46","#8a8f96"];
   for(let x=2520;x<2700;x+=46)for(const z of [1530,1568,1606]){
     if(srand()<.35||nearRail(x,z,38))continue;

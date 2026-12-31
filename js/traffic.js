@@ -1,6 +1,9 @@
 "use strict";
 const ROADS={nodes:new Map(),lanes:[],segs:[]};
-const CAR_KINDS=[{k:"car",len:19,v:62},{k:"car",len:19,v:56},{k:"car",len:19,v:68},{k:"truck",len:30,v:48},{k:"bus",len:40,v:46}];
+const CAR_KINDS=[{k:"car",v:62},{k:"car",v:56},{k:"car",v:68},{k:"truck",v:48},{k:"bus",v:46}];
+const CAR_SIZES={hatch:17,sedan:20,taxi:20,suv:20,pickup:22,van:22,truck:30,bus:40};
+const CAR_MIX=[["hatch",.3],["sedan",.22],["suv",.18],["taxi",.15],["pickup",.09],["van",.06]];
+const TAXI_COLOR="#f2c012";
 const CAR_COLORS=["#d8403a","#2f6fd6","#e9e9e4","#2f9d62","#e6b52c","#8c8f96","#33383f","#19a0a8","#c9732f","#7a4fb5"];
 const cars=[],turners=[],walkers=[];
 const PRIORITY={spots:[],parks:[],check:null,blockers:[]};
@@ -88,9 +91,17 @@ function mayEnter(car,lane,t){
   return roomOn(car.next,car);
 }
 
+function pickModel(){
+  let r=Math.random();
+  for(const [model,share] of CAR_MIX)if((r-=share)<0)return model;
+  return CAR_MIX[0][0];
+}
+
 function makeCar(){
   const r=Math.random(),kind=r<.82?CAR_KINDS[Math.floor(Math.random()*3)]:r<.93?CAR_KINDS[3]:CAR_KINDS[4];
-  return {kind:kind.k,len:kind.len,vmax:kind.v*(.9+Math.random()*.2),v:0,s:0,color:kind.k==="bus"?rnd(["#e8c233","#2f6fd6"]):rnd(CAR_COLORS),lane:null,next:null,turn:null,still:0,x:0,z:0,a:0};
+  const model=kind.k==="car"?pickModel():kind.k;
+  const color=model==="bus"?rnd(["#e8c233","#2f6fd6"]):model==="taxi"?TAXI_COLOR:rnd(CAR_COLORS);
+  return {kind:kind.k,model,len:CAR_SIZES[model],vmax:kind.v*(.9+Math.random()*.2),v:0,s:0,color,lane:null,next:null,turn:null,still:0,x:0,z:0,a:0};
 }
 
 function placeCar(car){

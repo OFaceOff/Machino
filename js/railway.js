@@ -1,5 +1,5 @@
 "use strict";
-const ACC=36,DEC=62,SHIFT=600,APPROACH=430,ALIGN_RANGE=340,FACING_RANGE=520,UNLOAD_TIME=18;
+const ACC=36,DEC=62,SHIFT=600,APPROACH=430,ALIGN_RANGE=340,FACING_RANGE=520,UNLOAD_TIME=36;
 const TYPES={
   px:{code:"PX",cars:4,vmax:90,points:100,budget:100,color:"#2f74d0",need:6},
   ex:{code:"EX",cars:4,vmax:125,points:150,budget:70,color:"#c93a30",need:0},
@@ -20,6 +20,11 @@ const toNode=el=>el.d>0?E[el.e].b:E[el.e].a;
 const carsOf=tr=>tr.cars||TYPES[tr.type].cars;
 const lenOf=tr=>carsOf(tr)*(TL+TG)-TG;
 const shortTrain=()=>3+Math.floor(Math.random()*4);
+const PASSENGER_SIZES=[2,3,4,5,6,7];
+function passengerSize(){
+  S.lastSize=rnd(PASSENGER_SIZES.filter(n=>n!==S.lastSize));
+  return S.lastSize;
+}
 const trainById=id=>S.trains.find(t=>t.id===id);
 
 function newState(assist,freq=1,endless=false,sandbox=false){
@@ -538,10 +543,10 @@ function spawn(){
   if(type==="cg"&&(from==="O"||from==="S"||from==="N")&&(script||Math.random()<.55)){
     if(!script)to=rnd(["O","S","N"]);
     jobs.push({k:"terminal",done:false});
-    extra+=110;
+    extra+=130;
   }
   const T=TYPES[type],id=type==="bb"?T.code+" 2027":T.code+" "+S.serial++,budget=T.budget+extra;
-  const cars=type==="px"||type==="ex"?shortTrain():T.cars,livery=type==="px"?Math.floor(Math.random()*LIVERY_COUNT):0;
+  const cars=type==="px"?passengerSize():type==="ex"?shortTrain():T.cars,livery=type==="px"?Math.floor(Math.random()*LIVERY_COUNT):0;
   S.trains.push({id,type,cars,livery,from,to,jobs,box:jobs.some(j=>j.k==="terminal"),unloaded:false,dwell:0,hold:false,outside:true,flip:false,v:0,s:0,path:[{e:PORTALS[from].entry,d:1,start:0,passed:false}],budget,left:budget,crash:0});
   S.spawned++;
   if(type==="bb"){

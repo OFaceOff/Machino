@@ -41,7 +41,7 @@ Depois acesse `http://localhost:8123`.
 | Paradas | Passageiros param na Central do Vale e, na linha de Alto Verde, também na Estação Jardim. Alguns cargueiros descarregam containers no pátio, e os caminhões levam os containers embora. Expressos passam direto. |
 | Passagens de nível | As cancelas fecham sozinhas. Um trem parado sobre a rua gera reclamação. |
 | Manutenção | De vez em quando um trem de reparos interdita uma via. Mande os outros trens por outra. |
-| Composições | Passageiros e expressos chegam com 3 a 6 vagões, e os trens de passageiros têm a cara dos trens urbanos do Rio, em duas pinturas: inox com cabine azul clara ou branco com cabine azul escura. |
+| Composições | Passageiros chegam com 2 a 7 vagões e expressos com 3 a 6. Os trens de passageiros têm a cara dos trens urbanos do Rio, em duas pinturas: inox com cabine azul clara ou branco com cabine azul escura. |
 | Trem comemorativo | Uma vez por turno, em um momento sorteado, o EP 2027 aparece: uma grande locomotiva a vapor puxando os números 2, 0, 2 e 7 enfeitados. |
 | Fim do turno | O turno dura cerca de 10 minutos na velocidade 1x. Três colisões encerram o jogo antes. |
 
@@ -138,7 +138,7 @@ Machino/
 | `traffic.js`, `trucks.js`, `emergency.js`, `police.js` | Trânsito, caminhões de carga, bombeiros, ambulância e polícia |
 | `base3d.js`, `city.js`, `tracks.js`, `camera.js` | Cena 3D, cidade, trilhos e câmera |
 | `fleet3d.js`, `liveries.js` | Modelos e pinturas dos veículos de emergência |
-| `vehicles.js`, `rollingstock.js`, `steam3d.js`, `trains3d.js`, `repair3d.js`, `crane.js`, `trucks3d.js`, `rescue3d.js`, `police3d.js` | Modelos e animações 3D |
+| `vehicles.js`, `cars3d.js`, `rollingstock.js`, `steam3d.js`, `trains3d.js`, `repair3d.js`, `crane.js`, `trucks3d.js`, `rescue3d.js`, `police3d.js` | Modelos e animações 3D |
 | `music.js`, `sounds.js` | Música do menu e sons dos veículos |
 | `i18n.js` | Textos em português e inglês |
 

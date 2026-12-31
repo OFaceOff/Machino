@@ -2,12 +2,8 @@
 const COPS3D={units:{},people:{cop:[],thief:[],suspect:[]},cones:[],stop:null,time:0};
 
 function getawayGeometry(){
-  const b=new Builder(),body="#7a1f26",glass="#1b232d",wheel="#141416";
-  for(const x of [-6.4,6.4])for(const z of [-5,5])b.box(x,0,z,4.6,3.6,1.8,wheel);
-  b.box(0,1.6,0,20,3.8,10.2,body);
-  b.box(-2,5.4,0,9.4,3.2,9,glass);
-  b.box(-2.3,8.6,0,7.4,.8,9.2,body);
-  b.box(-9.6,5.4,0,1,1.4,9,"#1c1c20");
+  const b=new Builder();
+  CAR_BUILDERS.sedan(b,b,"#7a1f26");
   return b.geometry();
 }
 

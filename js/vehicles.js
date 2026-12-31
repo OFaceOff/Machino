@@ -1,30 +1,6 @@
 "use strict";
 const LIFE={};
 
-function carGeometry(kind){
-  const b=new Builder();
-  const glass="#2b3440",wheel="#141416";
-  const wheels=(len,w)=>{for(const x of [-len/2+4,len/2-4])for(const z of [-w/2,w/2])b.box(x,0,z,4.4,3.2,1.8,wheel)};
-  if(kind==="car"){
-    b.box(0,1.6,0,19,3.6,10,"#ffffff");
-    b.box(-1.2,5.2,0,10,3.2,9.2,glass);
-    b.box(-1.6,8.4,0,8,.9,9.2,"#f2f2f2");
-    wheels(19,10);
-  }else if(kind==="truck"){
-    b.box(10,1.8,0,9,9,11,"#ffffff");
-    b.box(12.4,6.4,0,4.4,3.4,11.3,glass);
-    b.box(-6,2.6,0,21,11,11.6,"#d9d6cc");
-    wheels(30,11);
-  }else{
-    b.box(0,1.8,0,40,10,11.4,"#ffffff");
-    for(let x=-16;x<15;x+=6.4)b.box(x,6.6,0,4.6,3.6,11.8,glass);
-    b.box(18.6,5.4,0,3,4.6,11.7,glass);
-    b.box(0,11.8,0,36,1,10,"#f4f1e6");
-    wheels(40,11.4);
-  }
-  return b.geometry();
-}
-
 function lampGeometry(len,w){
   const b=new Builder();
   for(const z of [-w/2+2,w/2-2]){
@@ -45,13 +21,22 @@ function instanced(group,geo,material,count,shadow){
   return m;
 }
 
+function tinted(group,geo,count){
+  const m=instanced(group,geo,LIFE.paintMat,count,true);
+  m.setColorAt(0,new THREE.Color("#ffffff"));
+  return m;
+}
+
 function buildLife(){
   const g=new THREE.Group();
   const MAX=190;
-  LIFE.kinds={};
-  for(const [kind,len] of [["car",19],["truck",30],["bus",40]]){
-    LIFE.kinds[kind]={body:instanced(g,carGeometry(kind),GFX.solid,MAX,true),lamps:instanced(g,lampGeometry(len,kind==="car"?10:11),GFX.basic,MAX)};
-    GFX.nightOnly.push(LIFE.kinds[kind].lamps);
+  LIFE.models={};
+  LIFE.paintMat=GFX.solid.clone();
+  LIFE.trimMat=GFX.solid.clone();
+  for(const model in CAR_SIZES){
+    const geo=carModelGeometry(model);
+    LIFE.models[model]={geo,paint:tinted(g,geo.paint,MAX),trim:instanced(g,geo.trim,LIFE.trimMat,MAX,true),lamps:instanced(g,carLampGeometry(model),GFX.basic,MAX)};
+    GFX.nightOnly.push(LIFE.models[model].lamps);
   }
   const beam=new THREE.PlaneGeometry(52,30);
   beam.rotateX(-Math.PI/2);
@@ -91,17 +76,34 @@ function buildLife(){
     LIFE.lamps.setColorAt(i,c);
   });
 
-  const extra=CITY.parkSpots;
-  LIFE.parked=instanced(g,LIFE.kinds.car.body.geometry,GFX.solid,extra.length,true);
-  const q=new THREE.Quaternion(),up=new THREE.Vector3(0,1,0),one=new THREE.Vector3(1,1,1),v=new THREE.Vector3();
-  extra.forEach(([x,z,a,color],i)=>{
-    q.setFromAxisAngle(up,-a+(srand()<.5?0:Math.PI));
-    m.compose(v.set(x,.6,z),q,one);
-    LIFE.parked.setMatrixAt(i,m);
-    LIFE.parked.setColorAt(i,c.set(color||spick(CAR_COLORS)));
-  });
-  LIFE.parked.count=extra.length;
+  buildParked(g);
   GFX.scene.add(g);
+}
+
+const PARKED_MIX=["hatch","sedan","suv","hatch","pickup","sedan","van","suv","hatch"];
+const TAXI_SPOT="#e6b52c";
+
+function buildParked(group){
+  const m=new THREE.Matrix4(),c=new THREE.Color();
+  const q=new THREE.Quaternion(),up=new THREE.Vector3(0,1,0),one=new THREE.Vector3(1,1,1),v=new THREE.Vector3();
+  const lots={};
+  CITY.parkSpots.forEach(([x,z,a,color],i)=>{
+    const model=color===TAXI_SPOT?"taxi":PARKED_MIX[(i*5+2)%PARKED_MIX.length];
+    const turn=srand()<.5?0:Math.PI,tint=color||spick(CAR_COLORS);
+    (lots[model]=lots[model]||[]).push({x,z,a:-a+turn,color:model==="taxi"?TAXI_COLOR:tint});
+  });
+  for(const model in lots){
+    const list=lots[model],geo=LIFE.models[model].geo;
+    const paintMesh=tinted(group,geo.paint,list.length),trimMesh=instanced(group,geo.trim,LIFE.trimMat,list.length,true);
+    list.forEach((spot,i)=>{
+      q.setFromAxisAngle(up,spot.a);
+      m.compose(v.set(spot.x,.6,spot.z),q,one);
+      paintMesh.setMatrixAt(i,m);
+      trimMesh.setMatrixAt(i,m);
+      paintMesh.setColorAt(i,c.set(spot.color));
+    });
+    paintMesh.count=trimMesh.count=list.length;
+  }
 }
 
 const tmpM=new THREE.Matrix4(),tmpQ=new THREE.Quaternion(),tmpV=new THREE.Vector3(),tmpS=new THREE.Vector3(1,1,1),tmpUp=new THREE.Vector3(0,1,0),tmpC=new THREE.Color();
@@ -161,21 +163,28 @@ function updatePeople(time,dt){
 }
 
 function updateLife(time,dt){
-  const count={car:0,truck:0,bus:0};
+  const count={};
   let beams=0;
   cars.forEach((car,index)=>{
-    const k=LIFE.kinds[car.kind],i=count[car.kind]++;
-    place(k.body,i,car.x,.6,car.z,car.a,index===LIFE.policeIndex?0:1);
-    place(k.lamps,i,car.x,.6,car.z,car.a);
-    paint(k.body,i,car.color);
+    const model=LIFE.models[car.model],i=count[car.model]=(count[car.model]??-1)+1;
+    const scale=index===LIFE.policeIndex?0:1;
+    place(model.paint,i,car.x,.6,car.z,car.a,scale);
+    place(model.trim,i,car.x,.6,car.z,car.a,scale);
+    place(model.lamps,i,car.x,.6,car.z,car.a);
+    paint(model.paint,i,car.color);
     place(LIFE.beams,beams++,car.x,1.5,car.z,car.a);
   });
-  for(const kind in LIFE.kinds){
-    commit(LIFE.kinds[kind].body,count[kind]);
-    commit(LIFE.kinds[kind].lamps,count[kind]);
+  for(const name in LIFE.models){
+    const model=LIFE.models[name],total=(count[name]??-1)+1;
+    commit(model.paint,total);
+    commit(model.trim,total);
+    commit(model.lamps,total);
   }
   commit(LIFE.beams,beams);
-  if(!cars[LIFE.policeIndex]||cars[LIFE.policeIndex].kind!=="car")LIFE.policeIndex=cars.findIndex(c=>c.kind==="car");
+  if(!cars[LIFE.policeIndex]||cars[LIFE.policeIndex].kind!=="car"){
+    const sedan=cars.findIndex(c=>c.model==="sedan");
+    LIFE.policeIndex=sedan>=0?sedan:cars.findIndex(c=>c.kind==="car");
+  }
   const cop=cars[LIFE.policeIndex];
   LIFE.police.group.visible=!!cop;
   if(cop){

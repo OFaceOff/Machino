@@ -2,7 +2,7 @@
 const BOX_COLORS=["#b0452f","#2d6f8f","#c98a1e","#4a7d46","#8a8f96","#7a3b6d","#23506f","#a3342b"];
 const PLATFORMS=[1600,1680];
 const CRANE={x:3210,z:1610,y:52,home:{x:3210,z:1610},job:null,haul:null,turn:0,yard:new Map(),shift:null,view:null};
-const LOAD_TIME=5;
+const LOAD_TIME=9;
 const boxCache={};
 
 function containerGeometry(color){
@@ -217,7 +217,7 @@ function updateCrane(dt){
     stepHaul(dt*UI.speed);
     if(h.lifted&&h.u<.87)carried=h.color;
   }else{
-    const k=Math.min(1,dt*1.6);
+    const k=Math.min(1,dt*.8);
     CRANE.x=mixTo(CRANE.x,CRANE.home.x,k);
     CRANE.z=mixTo(CRANE.z,CRANE.home.z,k);
     CRANE.y=mixTo(CRANE.y,52,Math.min(1,dt*4));
