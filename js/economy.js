@@ -52,6 +52,8 @@ const guarded=()=>S.assist||autoOn();
 const speedBoost=tr=>tr.type==="mt"?1:1+.1*perk("engines");
 const turnaround=()=>1-.3*perk("turnaround");
 const unloadTime=()=>UNLOAD_TIME*turnaround();
+const loadTime=()=>QUARRY_TIME*turnaround();
+const shopTime=()=>SHOP_TIME*turnaround();
 const workTime=()=>WORK_TIME/(1+perk("crew"));
 const fine=n=>perk("insurance")?Math.round(n/2):n;
 const upgradePrice=(key,target=bank())=>UPGRADES.find(u=>u.key===key).prices[target.up[key]||0];

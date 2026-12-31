@@ -57,7 +57,7 @@ function overview(){
 
 function homeView(){
   const aspect=CAM.width/CAM.height,t=Math.tan(GFX.camera.fov*Math.PI/360);
-  Object.assign(CAM,{x:1800,z:1190,yaw:0,el:.95,follow:false});
+  Object.assign(CAM,{x:MAP.home.x,z:MAP.home.z,yaw:0,el:.95,follow:false});
   CAM.dist=clamp((aspect<1?620:1650)/(2*t*aspect),750,2600);
   applyCamera();
 }

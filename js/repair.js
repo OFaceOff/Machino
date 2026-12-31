@@ -1,6 +1,6 @@
 "use strict";
 TYPES.mt={code:"RP",cars:2,vmax:62,points:0,budget:1e9,color:"#f07a1a",need:0};
-const WORK_TIME=36,WORK_PATIENCE=80,WORK_FIRST=50,WORK_TRACKS=["loop1","loop2","p1","p2","p3","p4"];
+const WORK_TIME=36,WORK_PATIENCE=80,WORK_FIRST=50,WORK_TRACKS=MAP.workTracks;
 
 const isRepair=tr=>!!tr&&tr.type==="mt";
 
@@ -56,11 +56,11 @@ function closedReason(sig,edges){
 }
 
 function spawnRepair(){
-  const free=["O","L"].filter(k=>!S.trains.some(t=>t.outside&&t.from===k));
+  const free=MAP.repairEnds.filter(k=>!S.trains.some(t=>t.outside&&t.from===k));
   const taken=claimedPaths(null);
   const edges=WORK_TRACKS.filter(e=>!occupied(e)&&!S.resE[e]&&!taken.has(e));
   if(!free.length||!edges.length)return false;
-  const from=rnd(free),to=from==="O"?"L":"O",edge=rnd(edges),T=TYPES.mt,id=T.code+" "+S.serial++;
+  const from=rnd(free),to=MAP.repairEnds.find(k=>k!==from),edge=rnd(edges),T=TYPES.mt,id=T.code+" "+S.serial++;
   S.trains.push({id,type:"mt",from,to,jobs:[{k:"work",edge,done:false}],box:false,unloaded:false,dwell:0,hold:false,outside:true,flip:false,v:0,s:0,path:[{e:PORTALS[from].entry,d:1,start:0,passed:false}],budget:T.budget,left:T.budget,crash:0,think:0,idle:0});
   S.work={edge,id};
   S.workWait=75+Math.random()*50;

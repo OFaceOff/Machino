@@ -87,12 +87,7 @@ function buildMarks(){
     });
     list.push({el,x:clamp(n.x,70,W-70),y:30,z:clamp(n.z,60,H-60)-48,portal:k,small:el.querySelector("small")});
   }
-  list.push({el:mark("place",""),key:"placeCentral",x:2105,y:42,z:1200,place:true});
-  list.push({el:mark("place",""),key:"placeJardim",x:2820,y:66,z:590,place:true});
-  list.push({el:mark("place minor",""),key:"placeYard",x:3230,y:96,z:1650,place:true});
-  list.push({el:mark("place minor",""),key:"placeFire",x:1495,y:62,z:1690,place:true});
-  list.push({el:mark("place minor",""),key:"placeHospital",x:1860,y:62,z:580,place:true});
-  list.push({el:mark("place minor",""),key:"placePolice",x:1495,y:62,z:1975,place:true});
+  for(const [key,x,y,z,minor] of MAP.labels)list.push({el:mark(minor?"place minor":"place",""),key,x,y,z,place:true});
   list.push({el:mark("closed",""),key:"closedTrack",x:0,y:34,z:0,closed:true});
   list.push({el:mark("call",""),call:rescueCall});
   list.push({el:mark("call police",""),call:policeCall});
@@ -199,7 +194,7 @@ function updateLabels(dt){
     const view=TRAINVIEW.get(tr),head=view&&view.head;
     if(!head){tag.el.style.display="none";continue}
     const job=pendingJobs(tr)[0];
-    setText(tag.b,CAM.dist>2500&&UI.selected!==tr.id?tr.id:tr.type==="mt"?tr.id+" · "+txt("tagRepair"):tr.id+" → "+PORTALS[tr.to].short+(job?" · "+(job.k==="terminal"?txt("tagYard"):job.st==="central"?"Central":"Jardim"):""));
+    setText(tag.b,CAM.dist>2500&&UI.selected!==tr.id?tr.id:tr.type==="mt"?tr.id+" · "+txt("tagRepair"):tr.id+" → "+PORTALS[tr.to].short+(job?" · "+(job.k==="terminal"?txt("tagYard"):job.k==="load"?txt("tagLoad"):job.k==="shop"?txt("tagShop"):STATIONS[job.st].short):""));
     tag.el.classList.toggle("selected",UI.selected===tr.id);
     tag.el.classList.toggle("late",tr.left<0);
     tag.el.classList.toggle("works",tr.type==="mt");
@@ -232,6 +227,12 @@ function buildMinimap(){
   const g=base.getContext("2d");
   g.fillStyle="#33443a";
   g.fillRect(0,0,w,h);
+  if(MAP.lake){
+    g.fillStyle="#2f6789";
+    g.beginPath();
+    MAP.lake.forEach((p,i)=>i?g.lineTo(p[0]*k,p[1]*k):g.moveTo(p[0]*k,p[1]*k));
+    g.fill();
+  }
   g.fillStyle="#6b7280";
   for(const [dir,c,a,b] of STREETS){
     if(dir==="h")g.fillRect(a*k,c*k-1,(b-a)*k,2);

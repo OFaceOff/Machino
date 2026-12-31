@@ -55,6 +55,7 @@ function updateView(dt){
   updateCentral(LOOP.time);
   updateCrane(moving?dt:0);
   updateDock(moving?dt:0);
+  updateScenery(LOOP.time);
   updateRescue(LOOP.time,moving?dt:0);
   updatePoliceView(LOOP.time);
   updateWorks(LOOP.time);
@@ -93,7 +94,7 @@ function boot(data){
   loadBank();
   if(!window.THREE)return fail("noThree");
   try{setupGraphics($("map"))}catch(e){return fail("noWebgl")}
-  const saved=data&&data.v===5&&data.S&&!data.S.demo?data.S:null;
+  const saved=data&&data.v===5&&data.S&&!data.S.demo&&(data.S.map||"vale")===MAP_ID?data.S:null;
   S=saved||newState(true,SETTINGS.freq);
   if(!saved)S.demo=true;
   window.claude?.hot?.snapshot?.(()=>({S,v:5}));
@@ -102,10 +103,12 @@ function boot(data){
   buildRouteMarks();
   buildSignals();
   buildGates();
-  seedTraffic(110,240);
+  seedTraffic(...MAP.traffic);
   buildLife();
-  buildCrane();
-  buildDock();
+  if(MAP.yard){
+    buildCrane();
+    buildDock();
+  }
   buildRescue();
   resetRescue();
   buildWorks();
@@ -130,6 +133,7 @@ function boot(data){
   }else{
     startDemo();
     openTitle();
+    reopenSetup();
   }
   requestAnimationFrame(frame);
 }

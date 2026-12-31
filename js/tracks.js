@@ -3,7 +3,7 @@ const RAILVIEW={signals:{},switches:{},reserved:{},planned:{},gates:{}};
 
 function buildTracks(){
   const s=new Builder();
-  const lines=[...Object.values(E),...STUBS];
+  const lines=[...Object.values(E),...STUBS,...DECO];
   for(const e of lines)s.ribbon(e.pts,0,24,.8,"#6e655a");
   for(const e of lines)for(let d=4;d<e.len;d+=8.5){
     const p=pointAt(e,d);

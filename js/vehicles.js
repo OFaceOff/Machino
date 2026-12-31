@@ -147,7 +147,7 @@ function updatePeople(time,dt){
     i++;
   }
   for(const c of CITY.crowds){
-    const train=S.trains.find(t=>t.type==="px"&&!t.outside&&t.dwell>0&&t.path[t.path.length-1].e===c.edge);
+    const train=S.trains.find(t=>PASSENGER[t.type]&&!t.outside&&t.dwell>0&&t.path[t.path.length-1].e===c.edge);
     const doors=train?doorSpots(train):[];
     c.gone=train?Math.min(1,c.gone+dt/3):0;
     const count=c.people.length;

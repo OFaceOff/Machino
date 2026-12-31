@@ -110,6 +110,7 @@ function driveTruck(truck,ahead,dt){
 }
 
 function stepTrucks(dt,stock=yardCount()){
+  if(!MAP.yard)return;
   if(DOCK.shift!==S)resetDock();
   PRIORITY.blockers=DOCK.trucks;
   if(dt<=0)return;

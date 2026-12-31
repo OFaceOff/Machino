@@ -1,10 +1,18 @@
 "use strict";
-const ACC=36,DEC=62,SHIFT=600,APPROACH=430,ALIGN_RANGE=340,FACING_RANGE=520,UNLOAD_TIME=36;
+const ACC=36,DEC=62,SHIFT=600,APPROACH=430,ALIGN_RANGE=340,FACING_RANGE=520,UNLOAD_TIME=36,QUARRY_TIME=26,SHOP_TIME=34;
+const SHOP_PHASES=[.08,.36,.66,.93],LOCO_PAINTS=4;
+const JOB_KIND={terminal:"terminal",load:"quarry",shop:"depot"};
 const TYPES={
   px:{code:"PX",cars:4,vmax:90,points:100,budget:100,color:"#2f74d0",need:6},
   ex:{code:"EX",cars:4,vmax:125,points:150,budget:70,color:"#c93a30",need:0},
   cg:{code:"CG",cars:7,vmax:66,points:140,budget:140,color:"#e0921f",need:8},
-  bb:{code:"EP",cars:7,vmax:62,points:300,budget:180,color:"#e8c24a",need:0}
+  bb:{code:"EP",cars:7,vmax:62,points:300,budget:180,color:"#e8c24a",need:0},
+  dp:{code:"PD",cars:4,vmax:76,points:130,budget:160,color:"#1c6fd1",need:6,sizes:[3,6]},
+  st:{code:"BR",cars:5,vmax:62,points:160,budget:175,color:"#8f969f",need:0,sizes:[4,6]},
+  ore:{code:"MN",cars:6,vmax:56,points:170,budget:170,color:"#b5603a",need:0,sizes:[5,7]},
+  tk:{code:"TQ",cars:5,vmax:64,points:150,budget:160,color:"#3f8f86",need:0,sizes:[4,6]},
+  lg:{code:"MD",cars:5,vmax:62,points:140,budget:160,color:"#8a5a33",need:0,sizes:[4,6]},
+  bx:{code:"BX",cars:5,vmax:68,points:140,budget:155,color:"#a5432f",need:0,sizes:[4,6]}
 };
 const LIVERY_COUNT=2,SPECIAL_WINDOW=[70,420];
 
@@ -25,13 +33,17 @@ function passengerSize(){
   S.lastSize=rnd(PASSENGER_SIZES.filter(n=>n!==S.lastSize));
   return S.lastSize;
 }
+function sizeOf(type){
+  const range=MAP.sizes&&MAP.sizes[type]||TYPES[type].sizes;
+  return range?range[0]+Math.floor(Math.random()*(range[1]-range[0]+1)):TYPES[type].cars;
+}
 const trainById=id=>S.trains.find(t=>t.id===id);
 
 function newState(assist,freq=1,endless=false,sandbox=false){
   const sw={},xing={};
   for(const k in N)if(N[k].sw)sw[k]=0;
   for(const x of CROSSINGS)xing[x.id]={t:0,on:false,hold:0,block:0};
-  return {assist,endless,sandbox,freq,freqPeak:freq,t:0,score:0,done:0,inc:0,trains:[],sw,sig:{},passing:{},resE:{},resN:{},crane:null,xing,work:null,workWait:WORK_FIRST,next:1,serial:101,spawned:0,special:SPECIAL_WINDOW[0]+Math.random()*(SPECIAL_WINDOW[1]-SPECIAL_WINDOW[0]),over:false,log:[]};
+  return {map:MAP_ID,assist,endless,sandbox,freq,freqPeak:freq,t:0,score:0,done:0,inc:0,trains:[],sw,sig:{},passing:{},resE:{},resN:{},crane:null,xing,work:null,workWait:WORK_FIRST,next:1,serial:101,spawned:0,special:SPECIAL_WINDOW[0]+Math.random()*(SPECIAL_WINDOW[1]-SPECIAL_WINDOW[0]),over:false,log:[]};
 }
 
 function clockText(t){
@@ -221,6 +233,7 @@ function toggleSwitch(node){
 function canReverse(tr){
   if(tr.crash||tr.outside||tr.v>.5||tr.path.length!==1)return false;
   const el=tr.path[0],e=E[el.e];
+  if(tr.dwell>0&&pendingJobs(tr).some(j=>j.k==="shop"&&jobMatches(j,e)))return false;
   return e.kind!=="track"&&tr.s-lenOf(tr)>=el.start-.5&&tr.s<=el.start+e.len;
 }
 
@@ -262,9 +275,9 @@ function towTrain(tr,message){
 }
 
 const pendingJobs=tr=>tr.jobs.filter(j=>!j.done);
-const jobMatches=(j,e)=>j.k==="work"?e.id===j.edge:j.k==="terminal"?e.kind==="terminal":e.kind==="platform"&&e.station===j.st;
+const jobMatches=(j,e)=>j.k==="work"?e.id===j.edge:j.k==="platform"?e.kind==="platform"&&e.station===j.st:e.kind===JOB_KIND[j.k];
 const jobText=j=>txt("job",j);
-const needOf=(tr,j)=>j&&j.k==="work"?workTime():j&&j.k==="terminal"?unloadTime():TYPES[tr.type].need*turnaround();
+const needOf=(tr,j)=>!j||j.k==="platform"?TYPES[tr.type].need*turnaround():j.k==="work"?workTime():j.k==="terminal"?unloadTime():j.k==="load"?loadTime():shopTime();
 
 function exitTrain(tr,key){
   const T=TYPES[tr.type],node=N[PORTALS[key].node];
@@ -427,6 +440,8 @@ function stepTrain(tr,dt){
         tr.dwell=0;
         if(job.k==="terminal"){S.crane=null;tr.unloaded=true;reverse(tr);radio(["unloaded",tr.id])}
         else if(job.k==="work"){S.work=null;radio(["repaired",job.edge],"good")}
+        else if(job.k==="load"){tr.loaded=true;radio(["loaded",tr.id],"good")}
+        else if(job.k==="shop")radio(["serviced",tr.id],"good");
         else radio(["boarded",tr.id,e.id]);
         HOOKS.beep("call");
         return;
@@ -517,37 +532,25 @@ function checkCrashes(){
   }
 }
 
-const station=st=>({k:"platform",st,done:false});
-
 function spawn(){
   const free=Object.keys(PORTALS).filter(k=>!S.trains.some(t=>t.outside&&t.from===k));
   if(!free.length)return false;
   let type,from,to;
-  const script=[["px","O","L"],["px","A","O"],["ex","L","O"],["cg","O","O"]][S.spawned];
+  const script=MAP.script[S.spawned];
   if(script){
     [type,from,to]=script;
     if(!free.includes(from))return false;
   }else{
     from=rnd(free);
-    const r=Math.random();
-    type=S.t>=S.special&&!S.trains.some(t=>t.type==="bb")?"bb":r<.48?"px":r<.68?"ex":"cg";
+    type=S.t>=S.special&&!S.trains.some(t=>t.type==="bb")?"bb":MAP.pick(from);
     to=rnd(DESTS[from]);
   }
-  const jobs=[];
-  let extra=0;
-  if(type==="px"){
-    if(!script&&S.t>200&&Math.random()<.14){to=from;extra+=45}
-    jobs.push(station("central"));
-    if(from==="A"||to==="A"){jobs.push(station("jardim"));extra+=20}
-  }
-  if(type==="cg"&&(from==="O"||from==="S"||from==="N")&&(script||Math.random()<.55)){
-    if(!script)to=rnd(["O","S","N"]);
-    jobs.push({k:"terminal",done:false});
-    extra+=130;
-  }
+  const order=MAP.order(type,from,to,!!script,S.t>200);
+  const {jobs,extra,box}=order;
+  to=order.to;
   const T=TYPES[type],id=type==="bb"?T.code+" 2027":T.code+" "+S.serial++,budget=T.budget+extra;
-  const cars=type==="px"?passengerSize():type==="ex"?shortTrain():T.cars,livery=type==="px"?Math.floor(Math.random()*LIVERY_COUNT):0;
-  S.trains.push({id,type,cars,livery,from,to,jobs,box:jobs.some(j=>j.k==="terminal"),unloaded:false,dwell:0,hold:false,outside:true,flip:false,v:0,s:0,path:[{e:PORTALS[from].entry,d:1,start:0,passed:false}],budget,left:budget,crash:0});
+  const cars=type==="px"?passengerSize():type==="ex"?shortTrain():sizeOf(type),livery=type==="px"?Math.floor(Math.random()*LIVERY_COUNT):MAP.paintedLocos?Math.floor(Math.random()*LOCO_PAINTS):0;
+  S.trains.push({id,type,cars,livery,from,to,jobs,box,unloaded:false,loaded:false,dwell:0,hold:false,outside:true,flip:false,v:0,s:0,path:[{e:PORTALS[from].entry,d:1,start:0,passed:false}],budget,left:budget,crash:0});
   S.spawned++;
   if(type==="bb"){
     S.special=perk("sponsor")?S.t+200+Math.random()*80:S.endless?S.t+480+Math.random()*240:1e9;
@@ -562,7 +565,7 @@ function step(dt){
   S.t+=dt;
   if(S.endless||S.t<SHIFT){
     S.next-=dt;
-    const f=FREQ[S.freq],cap=Math.min(f.max,f.base+Math.floor(S.t/f.every));
+    const f=FREQ[S.freq],cap=Math.max(2,Math.min(f.max,f.base+Math.floor(S.t/f.every))+MAP.capacity);
     if(S.next<=0){
       if(S.trains.filter(t=>t.type!=="mt").length<cap&&spawn())S.next=(S.spawned<4?16:Math.max(10,22-S.t/40)+Math.random()*6)*f.gap;
       else S.next=2;
@@ -643,7 +646,7 @@ function adviceFor(tr){
   if(tr.outside&&S.sig[PORTALS[tr.from].sig])return "";
   if(tr.hold)return txt("held",tr.id);
   const last=tr.path[tr.path.length-1],e=E[last.e];
-  if(tr.dwell>0&&tr.v<1)return txt(e.kind==="terminal"?"craneNow":"boardingNow",tr.id,e.id);
+  if(tr.dwell>0&&tr.v<1)return txt(e.kind==="terminal"?"craneNow":e.kind==="quarry"?"loadingNow":e.kind==="depot"?"shopNow":"boardingNow",tr.id,e.id);
   const n=nextStep(tr);
   if(!n)return plan(tr,true)?txt("reverseHint",tr.id,tr.to):"";
   if(!n.turns.length&&!n.signal)return "";
@@ -672,6 +675,8 @@ function autoRoute(tr,quiet){
   return toggleSignal(n.signal);
 }
 
+const shopPhase=p=>SHOP_PHASES.filter(k=>p>=k).length;
+
 function statusOf(tr){
   if(tr.crash)return txt("crashed");
   if(tr.outside)return txt("waitingEntry",tr.from);
@@ -679,7 +684,12 @@ function statusOf(tr){
   if(tr.braked&&tr.v<1)return txt("braked");
   const last=tr.path[tr.path.length-1],e=E[last.e],to=toNode(last);
   if(tr.type==="mt"&&tr.dwell>0&&tr.v<1)return txt("working",e.id,Math.min(100,Math.floor(tr.dwell/workTime()*100)));
-  if(tr.dwell>0&&tr.v<1)return e.kind==="terminal"?txt("unloading",e.id,Math.min(6,Math.floor(tr.dwell/unloadTime()*6))):txt("boarding",e.id);
+  if(tr.dwell>0&&tr.v<1){
+    if(e.kind==="terminal")return txt("unloading",e.id,Math.min(6,Math.floor(tr.dwell/unloadTime()*6)));
+    if(e.kind==="quarry")return txt("loadingStatus",Math.min(100,Math.floor(tr.dwell/loadTime()*100)));
+    if(e.kind==="depot")return txt("shopStatus",shopPhase(tr.dwell/shopTime()));
+    return txt("boarding",e.id);
+  }
   if(e.kind==="terminal"&&S.crane&&S.crane!==tr.id&&pendingJobs(tr).some(j=>j.k==="terminal")&&tr.v<.5)return txt("waitCrane");
   const work=tr.type==="mt"&&pendingJobs(tr)[0];
   if(tr.v>.5)return work?txt("heading",work.edge):e.name?txt("passingBy",e.id):txt("moving");

@@ -1,7 +1,8 @@
 "use strict";
-const SETTINGS={lang:"",freq:1,muted:false,music:true,light:0,quality:1,assist:true,game:"shift"};
+const SETTINGS={lang:"",map:"",freq:1,muted:false,music:true,light:0,quality:1,assist:true,game:"shift"};
 const GAMES=["shift","endless","sandbox"];
-const MENU={screen:"",parent:"title",camera:null,sway:0,think:0,from:"",resume:false,wipe:false};
+const MENU={screen:"",parent:"title",camera:null,sway:0,think:0,from:"",resume:false,wipe:false,mapAsk:""};
+const SETUP_KEY="machino-setup";
 const SETTINGS_KEY="machino-settings";
 const STILL=typeof matchMedia==="function"?matchMedia("(prefers-reduced-motion: reduce)"):{matches:false};
 
@@ -15,6 +16,7 @@ function loadSettings(){
   if(![0,1,2].includes(SETTINGS.light))SETTINGS.light=0;
   if(![0,1].includes(SETTINGS.quality))SETTINGS.quality=1;
   if(!GAMES.includes(SETTINGS.game))SETTINGS.game="shift";
+  SETTINGS.map=MAP_ID;
   LANG=SETTINGS.lang;
 }
 
@@ -36,7 +38,7 @@ function setOption(key,value){
 }
 
 function record(assist,freq,value){
-  const key="machino-recorde-"+(assist?"assistido":"operador")+(freq===1?"":"-"+FREQ[freq].id);
+  const key="machino-recorde-"+(assist?"assistido":"operador")+(freq===1?"":"-"+FREQ[freq].id)+(MAP_ID==="vale"?"":"-"+MAP_ID);
   try{
     const old=Number(localStorage.getItem(key)||0);
     if(value!==undefined&&value>old)localStorage.setItem(key,String(value));
@@ -63,6 +65,35 @@ function choices(key,label,options,note){
 }
 
 const frequencyChoices=()=>choices("freq",txt("frequency"),txt("freqNames").map((name,i)=>[i,name]),txt("freqNotes")[SETTINGS.freq]);
+const mapChoices=()=>{
+  const group=dom("div",{class:"seg",role:"group","aria-label":txt("map")});
+  for(const id in MAPS)group.append(dom("button",{type:"button","aria-pressed":String(MAP_ID===id),onclick:()=>changeMap(id)},txt("mapNames")[id]));
+  const note=MENU.mapAsk?txt("mapWarn")+" "+txt("mapConfirm")+".":txt("mapNotes")[MAP_ID];
+  return dom("div",{class:"field","data-key":"map"},dom("span",{class:"label"},txt("map")),group,dom("p",{class:MENU.mapAsk?"warning":"note"},note));
+};
+
+function changeMap(id){
+  if(id===MAP_ID){MENU.mapAsk="";showScreen("setup","map");return}
+  if(shiftRunning()&&MENU.mapAsk!==id){MENU.mapAsk=id;showScreen("setup","map");return}
+  SETTINGS.map=id;
+  saveSettings();
+  let stored=false;
+  try{
+    stored=JSON.parse(localStorage.getItem(SETTINGS_KEY)).map===id;
+    sessionStorage.setItem(SETUP_KEY,"1");
+  }catch(e){}
+  if(!stored||/map=/.test(location.hash))location.hash="map="+id;
+  location.reload();
+}
+
+function reopenSetup(){
+  try{
+    if(!sessionStorage.getItem(SETUP_KEY))return;
+    sessionStorage.removeItem(SETUP_KEY);
+  }catch(e){return}
+  showScreen("setup");
+}
+
 const languageChoices=()=>choices("lang",txt("language"),[["pt","Português"],["en","English"]]);
 const shiftRunning=()=>!!S&&!!S.live&&!S.over;
 const gameOf=s=>s.sandbox?"sandbox":s.endless?"endless":"shift";
@@ -80,6 +111,7 @@ const SCREENS={
   setup(){
     return [
       dom("h1",{},txt("newShift")),
+      mapChoices(),
       choices("game",txt("gameType"),GAMES.map((game,i)=>[game,txt("gameNames")[i]]),txt("gameNotes")[GAMES.indexOf(SETTINGS.game)]),
       choices("assist",txt("mode"),[[true,txt("modeNames")[1]],[false,txt("modeNames")[0]]],txt("modeNotes")[SETTINGS.assist?1:0]),
       frequencyChoices(),
@@ -213,6 +245,7 @@ function showScreen(name,keep){
   const scroll=MENU.screen===name?overlay.scrollTop:0;
   MENU.screen=name;
   if(name!=="settings")MENU.wipe=false;
+  if(name!=="setup")MENU.mapAsk="";
   HELD.clear();
   box.className=name==="title"?"hero":name==="shop"?"card wide":"card";
   box.textContent="";
@@ -264,7 +297,7 @@ function goBack(){
 function titleCamera(){
   const aspect=CAM.width/CAM.height,t=Math.tan(GFX.camera.fov*Math.PI/360);
   MENU.sway=0;
-  Object.assign(CAM,{x:1900,z:1180,yaw:0,el:.74,follow:false});
+  Object.assign(CAM,{x:MAP.title.x,z:MAP.title.z,yaw:0,el:.74,follow:false});
   CAM.dist=clamp((aspect<1?700:1800)/(2*t*aspect),900,2000);
   applyCamera();
 }

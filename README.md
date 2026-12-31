@@ -15,6 +15,7 @@ No Machino você é o controlador de tráfego ferroviário de uma cidade inteira
 - Grátis, sem anúncios, sem rastreio e sem conta
 - Roda no navegador, sem instalar nada, e funciona sem internet
 - Disponível em português e inglês
+- Dois mapas: Central do Vale (cidade grande) e Lagoa da Pedra (interior, com foco em carga)
 - Turno de 10 minutos, modo interminável ou Sandbox com dinheiro infinito, com loja de upgrades
 - Configurações, recordes, dinheiro e upgrades ficam salvos apenas no seu navegador
 
@@ -31,6 +32,24 @@ python -m http.server 8123
 Depois acesse `http://localhost:8123`.
 
 É preciso um navegador atualizado com suporte a WebGL.
+
+## Mapas
+
+Escolha em **Nova partida > Mapa**. Trocar de mapa com uma partida em andamento pede um segundo clique, porque encerra a partida. Os recordes são separados por mapa; o dinheiro e os upgrades valem para os dois.
+
+| Mapa | O que tem |
+| --- | --- |
+| Central do Vale | Cidade grande, estação central, porto e pátio de contêineres com entrada de caminhões. |
+| Lagoa da Pedra | Cidade pequena de interior, lago com pontes, pedreira, estacionamento de vagões e oficina no canto inferior esquerdo. Muitos trens de carga e poucos de passageiros. |
+
+Na Lagoa da Pedra:
+
+- **Passageiros:** só o trem a diesel, que para na Estação Lagoa da Pedra.
+- **Pedreira:** o trem de brita para na via de carregamento e o pórtico enche os vagões.
+- **Oficina:** alguns cargueiros deixam os vagões no estacionamento, a locomotiva vai sozinha para o reparo, volta, engata e segue viagem.
+- **Outras cargas:** minério, tanques, madeira e vagões fechados, além do trem comemorativo 2027.
+
+As regras abaixo sobre Central do Vale, Estação Jardim, contêineres, caminhões e trens urbanos valem só para o mapa Central do Vale.
 
 ## Regras
 
@@ -133,12 +152,13 @@ Machino/
 | Arquivos em `js/` | Responsabilidade |
 | --- | --- |
 | `main.js`, `menu.js`, `interface.js` | Ciclo do jogo, menus, painel e atalhos |
-| `map.js`, `railway.js`, `repair.js` | Mapa, regras da ferrovia e trem de reparos |
+| `maps/valley.js`, `maps/stone_lake.js` | Trilhos, sinais, cidades e tráfego de cada mapa |
+| `map.js`, `railway.js`, `repair.js` | Montagem do mapa, regras da ferrovia e trem de reparos |
 | `economy.js`, `dispatcher.js` | Dinheiro, upgrades e Estação Central Automática |
 | `traffic.js`, `trucks.js`, `emergency.js`, `police.js` | Trânsito, caminhões de carga, bombeiros, ambulância e polícia |
 | `base3d.js`, `city.js`, `central3d.js`, `tracks.js`, `camera.js` | Cena 3D, cidade, estação central, trilhos e câmera |
 | `fleet3d.js`, `liveries.js` | Modelos e pinturas dos veículos de emergência |
-| `vehicles.js`, `cars3d.js`, `rollingstock.js`, `steam3d.js`, `trains3d.js`, `repair3d.js`, `crane.js`, `trucks3d.js`, `rescue3d.js`, `police3d.js` | Modelos e animações 3D |
+| `scenery_lake.js`, `quarry3d.js`, `vehicles.js`, `cars3d.js`, `rollingstock.js`, `steam3d.js`, `freight3d.js`, `trains3d.js`, `repair3d.js`, `crane.js`, `trucks3d.js`, `rescue3d.js`, `police3d.js` | Cenário da Lagoa da Pedra, modelos e animações 3D |
 | `music.js`, `sounds.js` | Música do menu e sons dos veículos |
 | `i18n.js` | Textos em português e inglês |
 

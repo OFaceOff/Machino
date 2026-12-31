@@ -75,16 +75,16 @@ function couplers(b){
   for(const x of [-19.4,19.4])b.box(x,4.3,0,1.8,.9,1.6,PAINT.iron);
 }
 
-function dieselLoco(b,lit){
+function dieselLoco(b,lit,look){
   const P=PAINT;
   bogie(b,-11,3);
   bogie(b,11,3);
   b.box(0,2.2,0,8.6,3,9.4,P.frame);
   b.box(0,5,0,37,1.3,13.6,P.frame);
-  b.box(-6,6.3,0,23,6.8,9,P.ochre);
+  b.box(-6,6.3,0,23,6.8,9,look.body);
   b.box(-6,13.1,0,23,1.5,9.4,P.roofDark);
   for(const z of [-4.56,4.56])for(let x=-15.8;x<4.6;x+=3.3){
-    b.box(x,7,z,2.7,5.3,.14,P.yellow);
+    b.box(x,7,z,2.7,5.3,.14,look.panel);
     b.box(x,7.4,z*1.02,2,.3,.1,P.iron);
   }
   loft(b,[[-18.2,12.2,15.6,6],[-10,12.2,15.6,6]],P.roofDark,P.roof);
@@ -94,7 +94,7 @@ function dieselLoco(b,lit){
   b.box(-1.8,14.6,0,3.6,1,3.6,P.roof);
   b.box(-1.8,15.6,0,2,.8,2,P.iron);
   b.box(2.8,14.6,0,2.8,.6,7,P.roof);
-  b.box(9.2,6.3,0,7.4,4.9,12.6,P.yellow);
+  b.box(9.2,6.3,0,7.4,4.9,12.6,look.panel);
   const cab=[12.9,11.2,15.8,6.3,11.3];
   loft(b,[[5.5,11.2,15.8,6.3],cab],P.roof);
   loft(b,[[5.7,15.8,16.6,4.8],[11.1,15.8,16.6,4.8,10.6]],P.roofDark);
@@ -103,9 +103,9 @@ function dieselLoco(b,lit){
   for(const z of [-6.36,6.36]){
     lit.box(8,12,z,2.8,2.6,.14,P.glass);
     lit.box(10.9,12,z,1.6,2.6,.14,P.glass);
-    b.box(9.2,10.7,z,7.4,.45,.14,P.ochre);
+    b.box(9.2,10.7,z,7.4,.45,.14,look.body);
   }
-  loft(b,[[12.9,6.3,11.4,4.7],[16.3,6.3,10.3,4.4]],P.yellow,P.roof);
+  loft(b,[[12.9,6.3,11.4,4.7],[16.3,6.3,10.3,4.4]],look.panel,P.roof);
   b.box(16.45,8.5,0,.3,1.1,2.6,P.lamp);
   for(const z of [-1.9,1.9])b.box(16.45,6.8,z,.3,2.6,.35,P.iron);
   b.box(11.2,16.5,0,1,.6,2,P.lamp);
@@ -289,8 +289,8 @@ function expressCar(b,lit,dir,panto){
   couplers(b);
 }
 
-function coalHeap(load,variant,lift=0){
-  const shades=["#1b1c1f","#26272b","#303136","#202125"],nx=12,nz=4;
+function coalHeap(load,variant,lift=0,shades=["#1b1c1f","#26272b","#303136","#202125"]){
+  const nx=12,nz=4;
   const noise=(i,j)=>{const k=Math.sin(i*12.9898+j*78.233+variant*3.7)*43758.5453;return k-Math.floor(k)};
   const point=(i,j)=>{
     const side=j===0||j===nz,cap=i===0||i===nx;
@@ -305,9 +305,9 @@ function coalHeap(load,variant,lift=0){
   }
 }
 
-function hopper(b,load,shade,loaded){
+function hopper(b,load,shade,loaded,paint){
   const P=PAINT;
-  const body=["#8f4233","#7e3a2f","#9a4f38"][shade],rim="#b4634b",inner="#a2574a";
+  const {body,rim,inner}=paint||{body:["#8f4233","#7e3a2f","#9a4f38"][shade],rim:"#b4634b",inner:"#a2574a"};
   bogie(b,-12,2);
   bogie(b,12,2);
   for(const z of [-5.8,5.8])b.box(0,5,z,37,1.2,.9,body);
@@ -352,7 +352,7 @@ function carModel(type,role,variant){
   if(GEO[key])return GEO[key];
   const b=new Builder(),lit=new Builder(),load=new Builder(),glow=new Builder(),inside=new Builder();
   const cab=role==="head"?1:role==="tail"?-1:0;
-  const leaves=type==="px"?[[-1,-1],[-1,1],[1,-1],[1,1]].map(([side,slide])=>({side,slide,b:new Builder(),lit:new Builder()})):[];
+  const leaves=type==="px"||type==="dp"&&role!=="head"?[[-1,-1],[-1,1],[1,-1],[1,1]].map(([side,slide])=>({side,slide,b:new Builder(),lit:new Builder()})):[];
   const lead=role==="head",tail=role==="tail";
   if(type==="mt"){
     bogie(b,-12,2);
@@ -365,12 +365,20 @@ function carModel(type,role,variant){
     else if(role==="tender")tender(b,load);
     else digitWagon(b);
   }else if(type==="ex")expressCar(b,lit,lead?1:tail?-1:0,variant===1);
-  else if(lead)dieselLoco(b,lit);
+  else if(type==="dp"){
+    if(lead)suburbanLoco(b,lit);
+    else coachCar(b,lit,inside,leaves,tail);
+  }else if(lead)dieselLoco(b,lit,LOCO_LOOKS[variant%LOCO_LOOKS.length]);
   else if(role==="flat")flatWagon(b);
+  else if(type==="st")stoneHopper(b,load);
+  else if(type==="ore")oreCar(b,load,variant);
+  else if(type==="tk")tankCar(b,variant);
+  else if(type==="lg")logCar(b);
+  else if(type==="bx")boxCar(b,variant);
   else hopper(b,load,variant%3,variant>=3);
   const body=b.geometry();
   GEO[key]={body,edges:new THREE.EdgesGeometry(body,35),lit:lit.n?lit.geometry():null,load:load.n?load.geometry():null,glow:glow.n?glow.geometry():null,
-    inside:inside.n?inside.geometry():null,doorXs:leaves.length?metroDoorXs(cab):null,
+    inside:inside.n?inside.geometry():null,doorXs:leaves.length?metroDoorXs(type==="dp"?0:cab):null,
     leaves:leaves.map(l=>({slide:l.slide,body:l.b.geometry(),lit:l.lit.geometry()}))};
   return GEO[key];
 }

@@ -2,7 +2,19 @@
 const TRAINVIEW=new Map();
 const GEO={};
 const DOOR_TIME=.8,DOOR_TRAVEL=1.9;
-const DOOR_SIDES={p1:[[0,1]],p2:[[0,-1],[0,1]],p3:[[0,-1],[0,1]],p4:[[0,-1]],p5:[[1,0]],p6:[[-1,0]]};
+const DOOR_SIDES=MAP.doorSides;
+const PASSENGER={px:true,dp:true};
+
+function carVariant(tr,role,i,n,seedNo){
+  if(tr.type==="px")return (tr.livery||0)+(role==="mid"&&i===2&&n>4?METRO.length:0);
+  if(tr.type==="ex")return i===1?1:0;
+  if(role==="head")return tr.livery||0;
+  if(tr.type==="cg"&&role==="mid")return (seedNo*7+i*5)%3+(seedNo%2?0:3);
+  if(tr.type==="tk")return (seedNo+(i%3===0?1:0))%3;
+  if(tr.type==="bx")return (seedNo+i)%3;
+  if(tr.type==="ore")return seedNo%2;
+  return 0;
+}
 
 function buildTrainView(tr){
   if(!GFX.trainGlass){
@@ -15,8 +27,7 @@ function buildTrainView(tr){
   const seedNo=Number(tr.id.split(" ")[1]),boxes=tr.box?[]:null;
   for(let i=0;i<n;i++){
     const role=extras?["head","rear","tender"][i]||"digit":i===0?"head":boxes?"flat":i===n-1&&tr.type!=="cg"?"tail":"mid";
-    const variant=tr.type==="px"?(tr.livery||0)+(role==="mid"&&i===2&&n>4?METRO.length:0):tr.type==="cg"&&role==="mid"?(seedNo*7+i*5)%3+(seedNo%2?0:3):tr.type==="ex"&&i===1?1:0;
-    const model=carModel(tr.type,role,variant);
+    const model=carModel(tr.type,role,carVariant(tr,role,i,n,seedNo));
     const car=new THREE.Group();
     const body=new THREE.Mesh(model.body,GFX.solid);
     body.castShadow=true;
@@ -29,6 +40,7 @@ function buildTrainView(tr){
       load.castShadow=true;
       load.receiveShadow=true;
       car.add(load);
+      car.userData.load=load;
     }
     if(model.glow)car.add(new THREE.Mesh(model.glow,GFX.basic));
     if(model.inside)car.add(new THREE.Mesh(model.inside,GFX.doorInside));
@@ -43,6 +55,7 @@ function buildTrainView(tr){
       return part;
     });
     if(extras)dressSteamCar(car,role,extras);
+    if(tr.type==="dp"&&role==="head")car.add(plate(PLATE_2351(),4.6,2,18.08,12.6,2.8,Math.PI/2));
     if(role==="flat"){
       const color=BOX_COLORS[(seedNo*3+i*5)%BOX_COLORS.length];
       const mesh=containerMesh(color);
@@ -64,8 +77,9 @@ function buildTrainView(tr){
   const ring=new THREE.Mesh(ringGeo,ringMat);
   ring.visible=false;
   group.add(ring);
+  const exhaust=MAP.exhaust&&!extras&&!["px","ex","mt"].includes(tr.type)?makeExhaust(group):null;
   GFX.scene.add(group);
-  return {group,cars:cars3d,boxes,extras,beam,ring,head:null};
+  return {group,cars:cars3d,boxes,extras,exhaust,beam,ring,head:null};
 }
 
 function disposeTrainView(v){
@@ -74,7 +88,7 @@ function disposeTrainView(v){
   v.beam.geometry.dispose();
   v.ring.material.dispose();
   v.ring.geometry.dispose();
-  if(v.extras)for(const puff of v.extras.smoke.puffs)puff.mesh.material.dispose();
+  for(const smoke of [v.extras&&v.extras.smoke,v.exhaust])if(smoke)for(const puff of smoke.puffs)puff.mesh.material.dispose();
 }
 
 function trainPose(tr,i){
@@ -85,7 +99,7 @@ function trainPose(tr,i){
 }
 
 function doorOpening(tr){
-  if(tr.type!=="px"||tr.crash||tr.outside||tr.v>=1||!(tr.dwell>0))return 0;
+  if(!PASSENGER[tr.type]||tr.crash||tr.outside||tr.v>=1||!(tr.dwell>0))return 0;
   const e=E[tr.path[tr.path.length-1].e];
   const job=pendingJobs(tr).find(j=>jobMatches(j,e));
   if(!job||e.kind!=="platform")return 0;
@@ -103,6 +117,46 @@ function moveDoors(car,edge,open){
   }
 }
 
+function shopProgress(tr){
+  if(tr.crash||tr.outside||!(tr.dwell>0))return -1;
+  const e=E[tr.path[tr.path.length-1].e];
+  if(e.kind!=="depot")return -1;
+  const job=pendingJobs(tr).find(j=>j.k==="shop");
+  return job?clamp(tr.dwell/needOf(tr,job),0,1):-1;
+}
+
+function shopPose(tr,home,p,dir){
+  const e=E[tr.path[tr.path.length-1].e],zp=home.z,zs=MAP.shop.z[e.id];
+  const from=home.x,turn=MAP.shop.out[dir],join=turn-dir*MAP.shop.run,[,leave,park,back,couple]=[0,...SHOP_PHASES];
+  const mid=leave+(park-leave)*.4,ret=back+(couple-back)*.6,gap=from+dir*3;
+  const tip=dir*Math.max(dir*(turn+dir*MAP.shop.past),dir*gap);
+  let x;
+  if(p<leave)x=from+(gap-from)*ease(p/leave);
+  else if(p<mid)x=gap+(tip-gap)*ease((p-leave)/(mid-leave));
+  else if(p<park)x=tip+(MAP.shop.x-tip)*ease((p-mid)/(park-mid));
+  else if(p<back)x=MAP.shop.x;
+  else if(p<ret)x=MAP.shop.x+(tip-MAP.shop.x)*ease((p-back)/(ret-back));
+  else if(p<couple)x=tip+(gap-tip)*ease((p-ret)/(couple-ret));
+  else x=gap+(from-gap)*ease((p-couple)/(1-couple));
+  const side=p>=mid&&p<ret,u=side?clamp((x-turn)/(join-turn),0,1):0;
+  const slope=side?(zs-zp)*6*u*(1-u)/(join-turn):0;
+  return {x,z:zp+(zs-zp)*ease(u),a:(Math.cos(home.a)>0?0:Math.PI)+Math.atan(slope)};
+}
+
+function wagonFill(tr,i,n){
+  if(tr.loaded)return 1;
+  if(!(tr.dwell>0)||E[tr.path[tr.path.length-1].e].kind!=="quarry")return 0;
+  return clamp(tr.dwell/loadTime()*(n-1)-(tr.flip?i:i-1),0,1);
+}
+
+function setFill(car,k){
+  const load=car.userData.load;
+  if(!load)return;
+  load.visible=k>.02;
+  load.scale.y=Math.max(.02,k);
+  load.position.y=13.4*(1-load.scale.y);
+}
+
 function updateTrains(selected){
   for(const [tr,v] of TRAINVIEW)if(!S.trains.includes(tr)){disposeTrainView(v);TRAINVIEW.delete(tr)}
   const glow=Math.max(0,Math.min(1,(GFX.night-.25)/.6));
@@ -116,16 +170,21 @@ function updateTrains(selected){
     v.group.visible=!tr.outside;
     v.head=null;
     if(tr.outside)continue;
-    const n=v.cars.length,open=doorOpening(tr),edge=tr.path[tr.path.length-1].e;
+    const n=v.cars.length,open=doorOpening(tr),edge=tr.path[tr.path.length-1].e,shop=shopProgress(tr);
     for(let i=0;i<n;i++){
       const model=v.cars[tr.flip?n-1-i:i];
-      const p=trainPose(tr,i);
+      let p=trainPose(tr,i);
       model.visible=!!p;
       if(!p)continue;
+      if(!v.head)v.head=p;
+      if(shop>=0&&model===v.cars[0]){
+        const next=trainPose(tr,tr.flip?i-1:i+1);
+        if(next)p=shopPose(tr,p,shop,p.x>next.x?1:-1);
+      }
+      if(tr.type==="st"&&model!==v.cars[0])setFill(model,wagonFill(tr,i,n));
       model.position.set(p.x,1.2,p.z);
       model.rotation.y=-p.a+(tr.flip?Math.PI:0);
       if(tr.crash)model.rotation.y+=(i%2?.22:-.18);
-      if(!v.head)v.head=p;
       moveDoors(model,edge,open);
     }
     if(v.extras){
@@ -133,6 +192,7 @@ function updateTrains(selected){
       turnRods(v.extras.rods,tr.s);
       updateSmoke(v.extras.smoke,v.cars[0],tr);
     }
+    if(v.exhaust)updateExhaust(v.exhaust,v.cars[0],tr,EXHAUST_X[tr.type]||-1.8);
     const h=v.head;
     v.beam.visible=!!h&&glow>.05;
     v.ring.visible=!!h&&selected===tr.id;

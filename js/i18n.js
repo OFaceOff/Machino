@@ -3,18 +3,20 @@ const LANGS={pt:"pt-BR",en:"en"};
 let LANG="pt";
 
 const portalName=k=>PORTALS[k].name;
-const feminine=id=>E[id].kind==="platform";
+const feminine=id=>/^(Plataforma|Ponte|Linha)/.test(E[id].name);
+const stationTitle=st=>st==="central"?"Central":STATIONS[st].name;
+const EN_TRACKS=[["Desvio Oeste","West Siding"],["Desvio Leste","East Siding"],["Desvio da Pedreira","Quarry Siding"],["Desvio da Estação","Station Siding"],["Desvio das Flores","Flower Siding"],["Desvio Sul","South Siding"],["Linha Norte","North Line"],["Linha Sul","South Line"],["Viaduto Norte","North Viaduct"],["Plataforma","Platform"],["Pátio","Yard"],["Ponte","Bridge"],["Carregamento","Loading Track"],["Linha Leste","East Line"],["Estacionamento","Wagon Yard"]];
 const trackName=id=>{
   const name=E[id].name;
-  return LANG==="en"?name.replace("Desvio Oeste","West Siding").replace("Desvio Leste","East Siding").replace("Plataforma","Platform").replace("Pátio","Yard"):name;
+  return LANG==="en"?EN_TRACKS.reduce((text,[pt,en])=>text.replace(pt,en),name):name;
 };
 const theTrack=id=>(feminine(id)?"a ":"o ")+trackName(id);
 const inTrack=id=>(feminine(id)?"na ":"no ")+trackName(id);
 
 const TEXT={
   pt:{
-    type:k=>({px:"Passageiro",ex:"Expresso",cg:"Carga",mt:"Reparos",bb:"Comemorativo"})[k],
-    job:j=>j.k==="work"?"fazer manutenção "+inTrack(j.edge):j.k==="terminal"?"descarregar no pátio":"parar na "+(j.st==="central"?"Central":"Estação Jardim"),
+    type:k=>({px:"Passageiro",ex:"Expresso",cg:"Carga",mt:"Reparos",bb:"Comemorativo",dp:"Passageiro diesel",st:"Brita",ore:"Minério",tk:"Tanques",lg:"Madeira",bx:"Vagões fechados"})[k],
+    job:j=>j.k==="work"?"fazer manutenção "+inTrack(j.edge):j.k==="terminal"?"descarregar no pátio":j.k==="load"?"carregar brita na pedreira":j.k==="shop"?"fazer reparos na oficina":"parar na "+stationTitle(j.st),
     head:to=>"seguir para "+portalName(to),
 
     autoSwitch:(id,n)=>`${id} ajustou o AMV ${n} para passar.`,
@@ -29,6 +31,25 @@ const TEXT={
     switchBusy:n=>`AMV ${n} ocupado por um trem.`,
     switchLocked:n=>`AMV ${n} travado por uma rota aberta.`,
     unloaded:id=>`${id} teve os containers descarregados e já inverteu o sentido. Aguardando sinal.`,
+    loaded:id=>`${id} carregou a brita na pedreira. Aguardando sinal.`,
+    serviced:id=>`${id} saiu da oficina, engatou os vagões e já pode seguir.`,
+    loadingNow:(id,edge)=>`${id}: a pedreira está carregando os vagões no ${trackName(edge)}.`,
+    shopNow:id=>`${id} está na oficina; os vagões esperam no estacionamento.`,
+    loadingStatus:p=>`Carregando brita (${p}%)`,
+    shopStatus:k=>["Desengatando a locomotiva","Locomotiva indo para a oficina","Locomotiva em reparo","Locomotiva voltando aos vagões","Engatando os vagões"][k],
+    tagLoad:"pedreira",
+    tagShop:"oficina",
+    placeLake:"Lagoa da Pedra",
+    placeStation:"Estação",
+    placeQuarry:"Pedreira",
+    placeShop:"Oficina",
+    placeWagons:"Estacionamento de vagões",
+    placeHealth:"Posto de saúde",
+    map:"Mapa",
+    mapNames:{vale:"Central do Vale",lagoa:"Lagoa da Pedra"},
+    mapNotes:{vale:"Cidade grande, estação central, porto e pátio de contêineres.",lagoa:"Cidade do interior, ponte sobre o lago, pedreira e oficina. Muitos trens de carga."},
+    mapWarn:"Trocar de mapa encerra a partida em andamento.",
+    mapConfirm:"Clique de novo para trocar",
     repaired:edge=>`Reparos concluídos: ${theTrack(edge)} está ${feminine(edge)?"liberada":"liberado"}.`,
     boarded:(id,edge)=>`${id} embarque concluído na ${trackName(edge)}.`,
     repairLeft:id=>`Trem de reparos ${id} deixou a área.`,
@@ -195,10 +216,10 @@ const TEXT={
     noThree:"Não foi possível carregar a biblioteca 3D (vendor/three.min.js). Confira se a pasta vendor está junto do index.html.",
     noWebgl:"Este navegador não conseguiu iniciar o 3D (WebGL). Ative a aceleração de hardware ou tente outro navegador.",
     helpIntro:"Você controla o tráfego ferroviário de uma cidade inteira. Leve cada trem ao destino sem bater e, de preferência, no horário.",
-    helpItems:[
+    helpItems:()=>[
       ["Sinais","clique na luz vermelha para liberar o trem. Ela volta a fechar quando ele passa. Se a via estiver ocupada ou reservada, ele não abre e o aviso no rodapé diz o motivo. Trens que chegam esperam fora do mapa até você abrir o sinal de entrada."],
       ["Desvios (AMV)","clique no número para escolher o caminho. O traço laranja mostra para onde está virado. Trem que chega por um desvio virado contra ele ajusta o AMV sozinho."],
-      ["Paradas","passageiros param na Central do Vale; quem vem de Alto Verde ou vai para lá também para na Estação Jardim. Alguns cargueiros levam containers: o guindaste descarrega no pátio e eles voltam. Caminhões entram pelo portão de cargas e levam os containers embora. Expressos passam direto."],
+      MAP.id==="lagoa"?["Paradas","o trem diesel de passageiros para na Estação Lagoa da Pedra. Os trens de brita carregam na pedreira. Alguns cargueiros vão para a oficina: deixam os vagões no estacionamento, a locomotiva faz o reparo, volta, engata e segue viagem."]:["Paradas","passageiros param na Central do Vale; quem vem de Alto Verde ou vai para lá também para na Estação Jardim. Alguns cargueiros levam containers: o guindaste descarrega no pátio e eles voltam. Caminhões entram pelo portão de cargas e levam os containers embora. Expressos passam direto."],
       ["Passagens de nível","as cancelas fecham sozinhas e o trem espera até a rua ficar livre. Trem parado em cima da rua gera reclamação."],
       ["Frequência","escolha quantos trens aparecem, ao começar a partida ou a qualquer momento pelo botão Frequência."],
       ["Manutenção","de vez em quando um trem de reparos fecha uma via para os funcionários consertarem. Ele anda sozinho; enquanto a via estiver em vermelho, mande os outros trens por outra."],
@@ -210,8 +231,8 @@ const TEXT={
     helpKeys:"Arraste ou use W A S D para mover, a roda para aproximar e o botão direito (ou Q e E) para girar. Atalhos: espaço pausa, 1 2 3 mudam a velocidade, Tab troca de trem, F foca no trem, P prepara a rota, H segura, R inverte, C segue ou solta, T mostra tudo, V volta à estação, U abre a loja, O liga a Central Automática, Esc abre o menu."
   },
   en:{
-    type:k=>({px:"Passenger",ex:"Express",cg:"Freight",mt:"Maintenance",bb:"Commemorative"})[k],
-    job:j=>j.k==="work"?"do maintenance on "+trackName(j.edge):j.k==="terminal"?"unload at the yard":"stop at "+(j.st==="central"?"Central":"Jardim Station"),
+    type:k=>({px:"Passenger",ex:"Express",cg:"Freight",mt:"Maintenance",bb:"Commemorative",dp:"Diesel passenger",st:"Crushed stone",ore:"Iron ore",tk:"Tank cars",lg:"Logs",bx:"Boxcars"})[k],
+    job:j=>j.k==="work"?"do maintenance on "+trackName(j.edge):j.k==="terminal"?"unload at the yard":j.k==="load"?"load stone at the quarry":j.k==="shop"?"get repairs at the workshop":"stop at "+(j.st==="central"?"Central":j.st==="jardim"?"Jardim Station":"Lagoa da Pedra Station"),
     head:to=>"head to "+portalName(to),
 
     autoSwitch:(id,n)=>`${id} set switch ${n} to get through.`,
@@ -226,6 +247,25 @@ const TEXT={
     switchBusy:n=>`Switch ${n} is occupied by a train.`,
     switchLocked:n=>`Switch ${n} is locked by an open route.`,
     unloaded:id=>`${id} has unloaded its containers and reversed. Waiting for a signal.`,
+    loaded:id=>`${id} has loaded stone at the quarry. Waiting for a signal.`,
+    serviced:id=>`${id} left the workshop, coupled its wagons and is ready to go.`,
+    loadingNow:(id,edge)=>`${id}: the quarry is loading its wagons at ${trackName(edge)}.`,
+    shopNow:id=>`${id} is at the workshop; its wagons wait in the wagon yard.`,
+    loadingStatus:p=>`Loading stone (${p}%)`,
+    shopStatus:k=>["Uncoupling the locomotive","Locomotive heading to the workshop","Locomotive under repair","Locomotive returning to its wagons","Coupling the wagons"][k],
+    tagLoad:"quarry",
+    tagShop:"workshop",
+    placeLake:"Lagoa da Pedra",
+    placeStation:"Station",
+    placeQuarry:"Quarry",
+    placeShop:"Workshop",
+    placeWagons:"Wagon yard",
+    placeHealth:"Health clinic",
+    map:"Map",
+    mapNames:{vale:"Central do Vale",lagoa:"Lagoa da Pedra"},
+    mapNotes:{vale:"Big city, central station, port and container yard.",lagoa:"Country town, bridge over the lake, quarry and workshop. Lots of freight."},
+    mapWarn:"Changing the map ends the current game.",
+    mapConfirm:"Click again to change",
     repaired:edge=>`Repairs done: ${trackName(edge)} is open again.`,
     boarded:(id,edge)=>`${id} finished boarding at ${trackName(edge)}.`,
     repairLeft:id=>`Maintenance train ${id} left the area.`,
@@ -293,7 +333,7 @@ const TEXT={
     callThief:"Stop, thief!",
     callRobbery:"Robbery!",
     callBlitz:"Checkpoint",
-    signs:["HOT LOAF BAKERY","LIFE PHARMACY","GOOD TIMES MARKET","STATION CAFÉ","RECORDS & CO","RAILS BOOKSHOP","JOE'S DINER","FLORIST","POLAR ICE CREAM","SHARP BARBERS","SUN STATIONERY","CENTRAL BUTCHER","FRIENDLY PET SHOP","BRICK OVEN PIZZA","VALLEY NEWSSTAND","VIEWPOINT HOTEL","CENTRAL DO VALE","JARDIM STATION","PORTO NOVO FREIGHT","TRAIN WORKSHOP","FIRE STATION","VALLEY HOSPITAL","POLICE","CARGO GATE"],
+    signs:["HOT LOAF BAKERY","LIFE PHARMACY","GOOD TIMES MARKET","STATION CAFÉ","RECORDS & CO","RAILS BOOKSHOP","JOE'S DINER","FLORIST","POLAR ICE CREAM","SHARP BARBERS","SUN STATIONERY","CENTRAL BUTCHER","FRIENDLY PET SHOP","BRICK OVEN PIZZA","VALLEY NEWSSTAND","VIEWPOINT HOTEL","CENTRAL DO VALE","JARDIM STATION","PORTO NOVO FREIGHT","TRAIN WORKSHOP","FIRE STATION","VALLEY HOSPITAL","POLICE","CARGO GATE","LAGOA DA PEDRA STATION","SÃO BENTO QUARRY","RAIL WORKSHOP","WAGON YARD","HILLSIDE GROCERY","HEALTH CLINIC"],
 
     clock:"Time",
     cash:"Cash",
@@ -392,10 +432,10 @@ const TEXT={
     noThree:"The 3D library (vendor/three.min.js) could not be loaded. Check that the vendor folder is next to index.html.",
     noWebgl:"This browser could not start 3D (WebGL). Turn on hardware acceleration or try another browser.",
     helpIntro:"You run the rail traffic of an entire city. Get every train to its destination without collisions and, ideally, on time.",
-    helpItems:[
+    helpItems:()=>[
       ["Signals","click the red light to let the train go. It closes again once the train passes. If the track is occupied or reserved, it does not open and the message at the bottom says why. Arriving trains wait outside the map until you open the entry signal."],
       ["Switches","click the number to choose the path. The orange line shows which way it is set. A train reaching a switch set against it flips it by itself."],
-      ["Stops","passenger trains stop at Central do Vale; those from or to Alto Verde also stop at Jardim Station. Some freight trains carry containers: the crane unloads them at the yard and they go back. Trucks come in through the cargo gate and take the containers away. Express trains run straight through."],
+      MAP.id==="lagoa"?["Stops","the diesel passenger train stops at Lagoa da Pedra Station. Stone trains load at the quarry. Some freight trains go to the workshop: they leave their wagons in the wagon yard, the locomotive gets repaired, comes back, couples up and moves on."]:["Stops","passenger trains stop at Central do Vale; those from or to Alto Verde also stop at Jardim Station. Some freight trains carry containers: the crane unloads them at the yard and they go back. Trucks come in through the cargo gate and take the containers away. Express trains run straight through."],
       ["Level crossings","the gates close by themselves and the train waits until the road is clear. A train stopped across a road draws complaints."],
       ["Frequency","choose how many trains show up, when you start a game or at any time with the Frequency button."],
       ["Maintenance","now and then a maintenance train closes a track so the crew can repair it. It drives itself; while the track is marked red, send the other trains another way."],

@@ -7,7 +7,7 @@ const RAILHASH=new Map();
     if(!l)RAILHASH.set(k,l=[]);
     l.push([x,z]);
   };
-  const lines=[...Object.values(E),...STUBS];
+  const lines=[...Object.values(E),...STUBS,...DECO];
   for(const e of lines)for(let d=0;d<=e.len;d+=8){const p=pointAt(e,d);add(p.x,p.z)}
 })();
 
@@ -42,7 +42,8 @@ function onStreet(x,z,pad){
   return false;
 }
 
-const RESERVED=[
+let TREE_MASK=null;
+let RESERVED=[
   [1430,955,2620,1426],[2700,200,2960,900],[2480,1496,3520,1764],[3150,2112,3510,2288],
   [696,476,924,664],[1366,476,1624,664],[1696,1836,2024,2044],[996,1836,1294,2044],[1700,925,2020,1030],[1440,1662,1552,1766],[1802,546,1920,666],[1440,1952,1552,2046]
 ];
@@ -50,7 +51,7 @@ const reserved=(x0,z0,x1,z1)=>RESERVED.some(r=>x0<r[2]&&x1>r[0]&&z0<r[3]&&z1>r[1
 
 const CITY={trees:[],lamps:[],crowds:[],parkSpots:[],houses:[],shops:[],yardStock:[]};
 
-const SIGNS=[["PADARIA PÃO QUENTE","#8c3b22"],["FARMÁCIA VIDA","#1f7a4a"],["MERCADO BOA HORA","#c0392b"],["CAFÉ DA ESTAÇÃO","#4a2f1f"],["DISCOS & CIA","#2c3e70"],["LIVRARIA TRILHOS","#5b3a78"],["LANCHONETE DO ZÉ","#d2691e"],["FLORICULTURA","#2e7d5b"],["SORVETERIA POLAR","#1f6f9a"],["BARBEARIA NAVALHA","#333a45"],["PAPELARIA SOL","#b8860b"],["AÇOUGUE CENTRAL","#99261f"],["PET SHOP AMIGO","#0f766e"],["PIZZARIA FORNALHA","#a5331d"],["BANCA DO VALE","#3d5a2a"],["HOTEL MIRANTE","#23395b"],["CENTRAL DO VALE","#1c2733"],["ESTAÇÃO JARDIM","#1c2733"],["PORTO NOVO CARGAS","#14505c"],["OFICINA DO TREM","#5a4a3a"],["BOMBEIROS","#a5261d"],["HOSPITAL DO VALE","#1d5f8a"],["DELEGACIA","#1b3a6b"],["ENTRADA DE CARGAS","#14505c"]];
+const SIGNS=[["PADARIA PÃO QUENTE","#8c3b22"],["FARMÁCIA VIDA","#1f7a4a"],["MERCADO BOA HORA","#c0392b"],["CAFÉ DA ESTAÇÃO","#4a2f1f"],["DISCOS & CIA","#2c3e70"],["LIVRARIA TRILHOS","#5b3a78"],["LANCHONETE DO ZÉ","#d2691e"],["FLORICULTURA","#2e7d5b"],["SORVETERIA POLAR","#1f6f9a"],["BARBEARIA NAVALHA","#333a45"],["PAPELARIA SOL","#b8860b"],["AÇOUGUE CENTRAL","#99261f"],["PET SHOP AMIGO","#0f766e"],["PIZZARIA FORNALHA","#a5331d"],["BANCA DO VALE","#3d5a2a"],["HOTEL MIRANTE","#23395b"],["CENTRAL DO VALE","#1c2733"],["ESTAÇÃO JARDIM","#1c2733"],["PORTO NOVO CARGAS","#14505c"],["OFICINA DO TREM","#5a4a3a"],["BOMBEIROS","#a5261d"],["HOSPITAL DO VALE","#1d5f8a"],["DELEGACIA","#1b3a6b"],["ENTRADA DE CARGAS","#14505c"],["ESTAÇÃO LAGOA DA PEDRA","#2e4a3f"],["PEDREIRA SÃO BENTO","#6b5a45"],["OFICINA FERROVIÁRIA","#8c3b22"],["ESTACIONAMENTO DE VAGÕES","#33404f"],["MERCEARIA DA SERRA","#2e7d5b"],["POSTO DE SAÚDE","#1d5f8a"]];
 const SIGN_HEIGHT=Math.ceil(SIGNS.length/2)*64;
 let signAtlas=null;
 
@@ -204,7 +205,7 @@ function lot(x0,z0,x1,z1,face,kind){
 }
 
 function fillSpot(x,z){
-  if(reserved(x-10,z-10,x+10,z+10)||onStreet(x,z,4)||nearRail(x,z,30))return;
+  if(reserved(x-10,z-10,x+10,z+10)||onStreet(x,z,4)||nearRail(x,z,30)||TREE_MASK&&TREE_MASK(x,z))return;
   CITY.trees.push([x,z,sr(.65,1.15)]);
 }
 
@@ -251,8 +252,8 @@ function fillCells(){
   }
 }
 
-function buildGroundAndStreets(){
-  const s=layer.solid,paint=layer.paint;
+function buildValleyGround(){
+  const s=layer.solid;
   s.rect(-3400,-3400,W+3400,H+3400,-1,"#566d43");
   const xs=[220,660,960,1330,1660,2060,2440,3120,3530],zs=[130,440,700,900,1460,1800,2080,2320];
   for(let i=0;i<xs.length-1;i++)for(let j=0;j<zs.length-1;j++){
@@ -270,7 +271,10 @@ function buildGroundAndStreets(){
   s.rect(2475,166,3085,866,.24,"#617948");
   s.rect(2766,426,2874,752,.34,"#948c7e");
   s.rect(2480,1496,3520,1766,.22,"#80766a");
+}
 
+function buildStreets(){
+  const s=layer.solid,paint=layer.paint;
   for(const [dir,c,a,b] of STREETS){
     const lo=a===0?-MARGIN:a,hi=b===(dir==="h"?W:H)?b+MARGIN:b;
     if(dir==="h")s.rect(lo-20,c-ROAD,hi+20,c+ROAD,.6,"#3d3e43");
@@ -623,7 +627,7 @@ function buildStreetFurniture(){
         CITY.lamps.push([x-seg.uz*side*23,z+seg.ux*side*23]);
       }else for(const s of [-1,1]){
         const tx=x-seg.uz*s*33,tz=z+seg.ux*s*33;
-        if(srand()<.34&&!nearRail(tx,tz,28)&&!reserved(tx-6,tz-6,tx+6,tz+6))CITY.trees.push([tx,tz,sr(.55,.8)]);
+        if(srand()<.34&&!nearRail(tx,tz,28)&&!reserved(tx-6,tz-6,tx+6,tz+6)&&!(TREE_MASK&&TREE_MASK(tx,tz)))CITY.trees.push([tx,tz,sr(.55,.8)]);
       }
       k++;
     }
@@ -640,14 +644,14 @@ function instanceTrees(group){
   const tops=new THREE.InstancedMesh(small,new THREE.MeshLambertMaterial({flatShading:true}),count);
   const m=new THREE.Matrix4(),q=new THREE.Quaternion(),e=new THREE.Euler(),v=new THREE.Vector3(),sc=new THREE.Vector3(),color=new THREE.Color();
   const greens=["#3f6b32","#4f7d38","#35602f","#5b8a3c","#47753f","#6a8f3a","#2f5a35"];
-  CITY.trees.forEach(([x,z,k],i)=>{
+  CITY.trees.forEach(([x,z,k,tint],i)=>{
     e.set(0,srand()*6,0);
     q.setFromEuler(e);
     m.compose(v.set(x,0,z),q,sc.set(k,k,k));
     trunks.setMatrixAt(i,m);
     m.compose(v.set(x,14*k,z),q,sc.set(k,k*.85,k));
     crowns.setMatrixAt(i,m);
-    const g=spick(greens);
+    const g=tint||spick(greens);
     crowns.setColorAt(i,color.set(g));
     m.compose(v.set(x+3*k,20*k,z-2*k),q,sc.set(k*.62,k*.62,k*.62));
     tops.setMatrixAt(i,m);
@@ -676,7 +680,8 @@ function instanceLamps(group){
   const m=new THREE.Matrix4(),points=[];
   list.forEach(([x,z,h],i)=>{
     const y=h||22;
-    m.makeTranslation(x,0,z);
+    if(h)m.makeScale(0,0,0);
+    else m.makeTranslation(x,0,z);
     posts.setMatrixAt(i,m);
     m.makeTranslation(x,y+(h?3:0),z);
     bulbs.setMatrixAt(i,m);
@@ -697,16 +702,20 @@ function buildCity(){
   const group=new THREE.Group();
   buildSignAtlas();
   Object.assign(layer,{solid:new Builder(),paint:new Builder(),signs:new Builder(),warm:new Builder(),amber:new Builder(),cool:new Builder(),dark:new Builder()});
-  buildGroundAndStreets();
-  buildStations();
-  buildGrounds();
-  buildYard();
-  buildParks();
-  buildServices();
-  buildStreetFurniture();
-  fillCells();
-  buildPort(group);
-  buildMargins();
+  if(MAP.id==="lagoa")buildLakeScenery(group);
+  else{
+    buildValleyGround();
+    buildStreets();
+    buildStations();
+    buildGrounds();
+    buildYard();
+    buildParks();
+    buildServices();
+    buildStreetFurniture();
+    fillCells();
+    buildPort(group);
+    buildMargins();
+  }
   const signMat=new THREE.MeshLambertMaterial({map:signAtlas,emissive:"#ffffff",emissiveMap:signAtlas,emissiveIntensity:0});
   GFX.emitters.push(signMat);
   group.add(
@@ -719,8 +728,10 @@ function buildCity(){
     layer.dark.mesh(new THREE.MeshLambertMaterial({color:"#40515f"}),false)
   );
   buildStreetNames(group);
-  CITY.trees=CITY.trees.filter(clearOfGate);
-  CITY.lamps=CITY.lamps.filter(clearOfGate);
+  if(MAP.yard){
+    CITY.trees=CITY.trees.filter(clearOfGate);
+    CITY.lamps=CITY.lamps.filter(clearOfGate);
+  }
   instanceTrees(group);
   instanceLamps(group);
   GFX.scene.add(group);

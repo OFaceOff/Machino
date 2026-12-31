@@ -1,10 +1,5 @@
 "use strict";
-const BASES={
-  fire:{x:1495,z:1745,street:1800,half:19,speed:118},
-  ambulance:{x:1860,z:648,street:700,half:15,speed:128},
-  police:{x:1495,z:2036,street:2080,half:12,speed:132},
-  suspect:{x:0,z:0,street:0,half:10,speed:120}
-};
+const BASES={...MAP.bases,suspect:{x:0,z:0,street:0,half:10,speed:120}};
 const RESCUE={units:{},run:null,wait:90};
 const CURB_OFFSET=2;
 const between=(a,b)=>a+Math.random()*(b-a);

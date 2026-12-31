@@ -428,10 +428,10 @@ function turnRods(rods,travel){
   }
 }
 
-function makeSmoke(group){
+function makeSmoke(group,count=PUFFS){
   if(!GFX.puff)GFX.puff=new THREE.IcosahedronGeometry(1,1);
   const puffs=[];
-  for(let i=0;i<PUFFS;i++){
+  for(let i=0;i<count;i++){
     const mesh=new THREE.Mesh(GFX.puff,new THREE.MeshLambertMaterial({color:"#eceef2",emissive:"#55575c",transparent:true,depthWrite:false}));
     mesh.visible=false;
     group.add(mesh);
@@ -452,10 +452,7 @@ function emitPuff(smoke,car,x,y,z,life,size,rise,spread){
   puff.mesh.visible=true;
 }
 
-function updateSmoke(smoke,car,tr){
-  const dt=smoke.last===null?0:clamp(S.t-smoke.last,0,.15);
-  smoke.last=S.t;
-  if(!dt)return;
+function ageSmoke(smoke,dt){
   for(const puff of smoke.puffs){
     if(!puff.mesh.visible)continue;
     puff.age+=dt;
@@ -467,6 +464,13 @@ function updateSmoke(smoke,car,tr){
     puff.mesh.scale.setScalar(puff.size*(.45+k));
     puff.mesh.material.opacity=.8*(1-k)*Math.min(1,k*6+.3);
   }
+}
+
+function updateSmoke(smoke,car,tr){
+  const dt=smoke.last===null?0:clamp(S.t-smoke.last,0,.15);
+  smoke.last=S.t;
+  if(!dt)return;
+  ageSmoke(smoke,dt);
   if(!car.visible)return;
   smoke.wait-=dt;
   if(smoke.wait<=0){
