@@ -22,11 +22,11 @@ const lenOf=tr=>carsOf(tr)*(TL+TG)-TG;
 const shortTrain=()=>3+Math.floor(Math.random()*4);
 const trainById=id=>S.trains.find(t=>t.id===id);
 
-function newState(assist,freq=1,endless=false){
+function newState(assist,freq=1,endless=false,sandbox=false){
   const sw={},xing={};
   for(const k in N)if(N[k].sw)sw[k]=0;
   for(const x of CROSSINGS)xing[x.id]={t:0,on:false,hold:0,block:0};
-  return {assist,endless,freq,freqPeak:freq,t:0,score:0,done:0,inc:0,trains:[],sw,sig:{},passing:{},resE:{},resN:{},crane:null,xing,work:null,workWait:WORK_FIRST,next:1,serial:101,spawned:0,special:SPECIAL_WINDOW[0]+Math.random()*(SPECIAL_WINDOW[1]-SPECIAL_WINDOW[0]),over:false,log:[]};
+  return {assist,endless,sandbox,freq,freqPeak:freq,t:0,score:0,done:0,inc:0,trains:[],sw,sig:{},passing:{},resE:{},resN:{},crane:null,xing,work:null,workWait:WORK_FIRST,next:1,serial:101,spawned:0,special:SPECIAL_WINDOW[0]+Math.random()*(SPECIAL_WINDOW[1]-SPECIAL_WINDOW[0]),over:false,log:[]};
 }
 
 function clockText(t){

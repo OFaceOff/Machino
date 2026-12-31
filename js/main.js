@@ -115,7 +115,7 @@ function boot(data){
   if(saved&&S.over)endShift();
   else if(saved&&S.live){
     SETTINGS.freq=S.freq;
-    SETTINGS.endless=!!S.endless;
+    SETTINGS.game=gameOf(S);
     UI.attract=false;
     UI.paused=false;
     updatePanel();

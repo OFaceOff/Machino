@@ -302,7 +302,8 @@ function routeLine(tr){
 
 function updatePanel(){
   setText($("clock"),clockText(S.t));
-  setText($("score"),money(BANK.money));
+  setText($("cashLabel"),txt(inSandbox()?"sandbox":"cash"));
+  setText($("score"),money(inSandbox()?Infinity:BANK.money));
   setText($("done"),String(S.done));
   setText($("inc"),S.endless?String(S.inc):S.inc+"/3");
   for(const [id,row] of UI.rows)if(!trainById(id)){row.li.remove();UI.rows.delete(id)}
@@ -386,9 +387,9 @@ function syncButtons(){
   document.querySelectorAll("[data-speed]").forEach(b=>b.setAttribute("aria-pressed",String(Number(b.dataset.speed)===UI.speed)));
   setText($("mute"),txt("soundBtn",!SETTINGS.muted));
   setText($("freq"),txt("freqBtn",S&&!S.demo?S.freq:SETTINGS.freq));
-  $("auto").hidden=!BANK.up.station;
-  $("auto").setAttribute("aria-pressed",String(BANK.auto));
-  setText($("auto"),txt("autoBtn",BANK.auto));
+  $("auto").hidden=!bank().up.station;
+  $("auto").setAttribute("aria-pressed",String(bank().auto));
+  setText($("auto"),txt("autoBtn",bank().auto));
 }
 
 function applyLanguage(){
@@ -447,8 +448,8 @@ function actFocus(){
   updatePanel();
 }
 function actAuto(){
-  if(!BANK.up.station)return;
-  setAuto(!BANK.auto);
+  if(!bank().up.station)return;
+  setAuto(!bank().auto);
   syncButtons();
   updatePanel();
 }

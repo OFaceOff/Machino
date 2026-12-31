@@ -126,6 +126,8 @@ aside h2{font:600 14px var(--display);color:var(--dim);padding:10px 14px 6px}
 .shop small{font:600 12px var(--display);color:#8a6100}
 .card .shop p{flex:1;margin:0 0 6px;font-size:13px;color:#55636f}
 .shop button{padding:9px 6px}
+.shop .controls{display:flex;gap:6px}
+.shop .controls>*{flex:1}
 .shop .owned{font:600 14px var(--display);color:#1d7a45;text-align:center;padding:8px 0}
 .card button.danger{color:#a5261d}
 .field{margin-bottom:14px}

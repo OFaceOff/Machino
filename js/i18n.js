@@ -106,11 +106,15 @@ const TEXT={
     braked:"Freio anticolisão acionado",
     autoTow:id=>`A Central Automática recolheu ${id}, que estava travado.`,
     gameType:"Tipo de partida",
-    gameNames:["Turno","Interminável"],
-    gameNotes:["Cerca de 10 minutos. Três colisões encerram o turno.","Sem tempo limite. As colisões custam dinheiro, mas o jogo continua."],
+    gameNames:["Turno","Interminável","Sandbox"],
+    gameNotes:["Cerca de 10 minutos. Três colisões encerram o turno.","Sem tempo limite. As colisões custam dinheiro, mas o jogo continua.","Só para brincar: dinheiro infinito, loja liberada e sem fim. Nada daqui vale para o seu caixa, upgrades ou recordes."],
     finish:"Encerrar partida",
     endSession:"Partida encerrada",
     endSessionText:"Você encerrou a partida interminável.",
+    endSandboxText:"Você saiu do Sandbox.",
+    sandbox:"Sandbox",
+    remove:"Remover",
+    sandboxNote:"Sandbox: o dinheiro é infinito e o que você compra aqui só vale no Sandbox.",
     endEarnings:"Ganhos da partida",
     noRecord:"Partidas com a Central Automática não valem recorde.",
     balance:value=>`Caixa: ${value}`,
@@ -200,7 +204,8 @@ const TEXT={
       ["Manutenção","de vez em quando um trem de reparos fecha uma via para os funcionários consertarem. Ele anda sozinho; enquanto a via estiver em vermelho, mande os outros trens por outra."],
       ["Cidade viva","bombeiros, ambulância e polícia agem por conta própria. É só cenário: você não precisa fazer nada."],
       ["Dinheiro e loja","cada entrega rende dinheiro e cada erro custa. Use o caixa na Loja para comprar upgrades, como a Estação Central Automática."],
-      ["Modo interminável","sem tempo limite e sem fim por colisões. Para encerrar, abra o menu e escolha Encerrar partida."]
+      ["Modo interminável","sem tempo limite e sem fim por colisões. Para encerrar, abra o menu e escolha Encerrar partida."],
+      ["Sandbox","modo livre para brincar, com dinheiro infinito. Compre e remova upgrades à vontade; nada dele vale para o seu progresso."]
     ],
     helpKeys:"Arraste ou use W A S D para mover, a roda para aproximar e o botão direito (ou Q e E) para girar. Atalhos: espaço pausa, 1 2 3 mudam a velocidade, Tab troca de trem, F foca no trem, P prepara a rota, H segura, R inverte, C segue ou solta, T mostra tudo, V volta à estação, U abre a loja, O liga a Central Automática, Esc abre o menu."
   },
@@ -298,11 +303,15 @@ const TEXT={
     braked:"Collision brake engaged",
     autoTow:id=>`The Automatic Center towed away ${id}, which was stuck.`,
     gameType:"Game type",
-    gameNames:["Shift","Endless"],
-    gameNotes:["About 10 minutes. Three collisions end the shift.","No time limit. Collisions cost money, but the game goes on."],
+    gameNames:["Shift","Endless","Sandbox"],
+    gameNotes:["About 10 minutes. Three collisions end the shift.","No time limit. Collisions cost money, but the game goes on.","Just for fun: unlimited money, open shop and no end. Nothing here counts toward your cash, upgrades or records."],
     finish:"End this game",
     endSession:"Game over",
     endSessionText:"You ended the endless game.",
+    endSandboxText:"You left the Sandbox.",
+    sandbox:"Sandbox",
+    remove:"Remove",
+    sandboxNote:"Sandbox: money is unlimited and what you buy here only works in the Sandbox.",
     endEarnings:"Earnings",
     noRecord:"Games using the Automatic Center do not count as records.",
     balance:value=>`Cash: ${value}`,
@@ -392,7 +401,8 @@ const TEXT={
       ["Maintenance","now and then a maintenance train closes a track so the crew can repair it. It drives itself; while the track is marked red, send the other trains another way."],
       ["Living city","firefighters, the ambulance and the police act on their own. It is only scenery: there is nothing for you to do."],
       ["Money and shop","every delivery earns money and every mistake costs some. Spend it in the Shop on upgrades such as the Automatic Central Station."],
-      ["Endless mode","no time limit, and collisions never end the game. To stop, open the menu and choose End this game."]
+      ["Endless mode","no time limit, and collisions never end the game. To stop, open the menu and choose End this game."],
+      ["Sandbox","a free mode to play around, with unlimited money. Buy and remove upgrades as you like; none of it counts toward your progress."]
     ],
     helpKeys:"Drag or use W A S D to move, the wheel to zoom and the right button (or Q and E) to rotate. Shortcuts: space pauses, 1 2 3 change speed, Tab switches trains, F focuses the train, P sets the route, H holds, R reverses, C follows or releases, T shows everything, V goes back to the station, U opens the shop, O toggles the Automatic Center, Esc opens the menu."
   }
@@ -404,4 +414,4 @@ function txt(key,...args){
 }
 
 const say=msg=>Array.isArray(msg)?txt(...msg):msg;
-const money=n=>(n<0?"-":"")+(LANG==="pt"?"R$ ":"$")+Math.abs(Math.round(n)).toLocaleString(LANGS[LANG]);
+const money=n=>(n<0?"-":"")+(LANG==="pt"?"R$\u00a0":"$")+(n===Infinity?"∞":Math.abs(Math.round(n)).toLocaleString(LANGS[LANG]));

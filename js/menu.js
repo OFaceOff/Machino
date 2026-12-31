@@ -1,5 +1,6 @@
 "use strict";
-const SETTINGS={lang:"",freq:1,muted:false,music:true,light:0,quality:1,assist:true,endless:false};
+const SETTINGS={lang:"",freq:1,muted:false,music:true,light:0,quality:1,assist:true,game:"shift"};
+const GAMES=["shift","endless","sandbox"];
 const MENU={screen:"",parent:"title",camera:null,sway:0,think:0,from:"",resume:false,wipe:false};
 const SETTINGS_KEY="machino-settings";
 const STILL=typeof matchMedia==="function"?matchMedia("(prefers-reduced-motion: reduce)"):{matches:false};
@@ -13,6 +14,7 @@ function loadSettings(){
   if(!FREQ[SETTINGS.freq])SETTINGS.freq=1;
   if(![0,1,2].includes(SETTINGS.light))SETTINGS.light=0;
   if(![0,1].includes(SETTINGS.quality))SETTINGS.quality=1;
+  if(!GAMES.includes(SETTINGS.game))SETTINGS.game="shift";
   LANG=SETTINGS.lang;
 }
 
@@ -63,6 +65,8 @@ function choices(key,label,options,note){
 const frequencyChoices=()=>choices("freq",txt("frequency"),txt("freqNames").map((name,i)=>[i,name]),txt("freqNotes")[SETTINGS.freq]);
 const languageChoices=()=>choices("lang",txt("language"),[["pt","Português"],["en","English"]]);
 const shiftRunning=()=>!!S&&!!S.live&&!S.over;
+const gameOf=s=>s.sandbox?"sandbox":s.endless?"endless":"shift";
+const shopBank=()=>MENU.screen&&MENU.parent==="title"?BANK:bank();
 
 const SCREENS={
   title(){
@@ -76,10 +80,10 @@ const SCREENS={
   setup(){
     return [
       dom("h1",{},txt("newShift")),
-      choices("endless",txt("gameType"),[[false,txt("gameNames")[0]],[true,txt("gameNames")[1]]],txt("gameNotes")[SETTINGS.endless?1:0]),
+      choices("game",txt("gameType"),GAMES.map((game,i)=>[game,txt("gameNames")[i]]),txt("gameNotes")[GAMES.indexOf(SETTINGS.game)]),
       choices("assist",txt("mode"),[[true,txt("modeNames")[1]],[false,txt("modeNames")[0]]],txt("modeNotes")[SETTINGS.assist?1:0]),
       frequencyChoices(),
-      SETTINGS.endless?null:dom("p",{class:"best"},txt("best",money(record(SETTINGS.assist,SETTINGS.freq)))),
+      SETTINGS.game!=="shift"?null:dom("p",{class:"best"},txt("best",money(record(SETTINGS.assist,SETTINGS.freq)))),
       shiftRunning()?dom("p",{class:"warning"},txt("discard")):null,
       dom("div",{class:"row actions"},action(txt("back"),goBack),action(txt("start"),beginShift,"primary"))
     ];
@@ -124,48 +128,53 @@ const SCREENS={
     const closed=!S.endless&&S.inc>=3,table=dom("table",{});
     const rows=[[txt("endEarnings"),money(S.score)],[txt("endDelivered"),S.done],[txt("incidents"),S.inc]];
     if(!S.endless&&!S.usedAuto)rows.push([txt("endBest",S.assist,S.freqPeak),money(record(S.assist,S.freqPeak))]);
-    rows.push([txt("cash"),money(BANK.money)]);
+    rows.push([txt("cash"),money(S.sandbox?Infinity:BANK.money)]);
     for(const [name,value] of rows)table.append(dom("tr",{},dom("td",{},name),dom("td",{},String(value))));
     return [
       dom("h1",{},txt(S.endless?"endSession":closed?"endStopped":"endDone")),
-      dom("p",{},txt(S.endless?"endSessionText":closed?"endStoppedText":"endDoneText")),
+      dom("p",{},txt(S.sandbox?"endSandboxText":S.endless?"endSessionText":closed?"endStoppedText":"endDoneText")),
       table,
       S.usedAuto&&!S.endless?dom("p",{class:"note"},txt("noRecord")):null,
       dom("div",{class:"row actions"},action(txt("mainMenu"),openTitle),action(txt("shop"),openShop),action(txt("newShift"),()=>{MENU.parent="title";openTitle();showScreen("setup")},"primary"))
     ];
   },
   shop(){
-    const list=dom("ul",{class:"shop"});
+    const target=shopBank(),free=target===SANDBOX,list=dom("ul",{class:"shop"});
     for(const u of UPGRADES){
-      const level=BANK.up[u.key]||0,max=u.prices.length,price=u.prices[level];
+      const level=target.up[u.key]||0,max=u.prices.length,price=u.prices[level];
       const [name,text]=txt("upgrades")[u.key];
       let control;
       if(price!==undefined){
-        control=action(txt("buy",money(price)),()=>purchase(u.key),"buy");
-        control.disabled=BANK.money<price;
+        control=action(txt("buy",money(price)),()=>purchase(u.key,target),"buy");
+        control.disabled=!free&&BANK.money<price;
       }else if(u.key==="station"){
-        control=action(txt("autoState",BANK.auto),()=>{setAuto(!BANK.auto);syncButtons();showScreen("shop")});
-        control.setAttribute("aria-pressed",String(BANK.auto));
+        control=action(txt("autoState",target.auto),()=>{setAuto(!target.auto,target);refreshShop()});
+        control.setAttribute("aria-pressed",String(target.auto));
       }else control=dom("span",{class:"owned"},txt(max>1?"maxed":"owned"));
-      list.append(dom("li",{class:level?"has":""},dom("b",{},name),max>1?dom("small",{},txt("level",level,max)):null,dom("p",{},text),control));
+      const remove=free&&level?action(txt("remove"),()=>{removeUpgrade(u.key);refreshShop()}):null;
+      list.append(dom("li",{class:level?"has":""},dom("b",{},name),max>1?dom("small",{},txt("level",level,max)):null,dom("p",{},text),dom("div",{class:"controls"},control,remove)));
     }
     return [
       dom("h1",{},txt("shop")),
-      dom("p",{class:"best"},txt("balance",money(BANK.money))),
+      dom("p",{class:"best"},txt("balance",money(free?Infinity:BANK.money))),
       list,
-      dom("p",{class:"note"},txt("shopNote")),
+      dom("p",{class:"note"},txt(free?"sandboxNote":"shopNote")),
       dom("div",{class:"row actions"},action(txt("back"),goBack,"primary"))
     ];
   }
 };
 
-function purchase(key){
-  if(!buyUpgrade(key))return;
-  wakeAudio();
-  beep("good");
+function refreshShop(){
   syncButtons();
   updatePanel();
   showScreen("shop");
+}
+
+function purchase(key,target){
+  if(!buyUpgrade(key,target))return;
+  wakeAudio();
+  beep("good");
+  refreshShop();
 }
 
 function wipeProgress(){
@@ -236,7 +245,7 @@ function goBack(){
   if(MENU.screen==="setup"&&shiftRunning()){
     SETTINGS.freq=S.freq;
     SETTINGS.assist=S.assist;
-    SETTINGS.endless=!!S.endless;
+    SETTINGS.game=gameOf(S);
     saveSettings();
   }
   if(MENU.screen==="shop"){
@@ -334,7 +343,7 @@ function resetWorld(){
 }
 
 function startShift(assist){
-  S=newState(assist,SETTINGS.freq,SETTINGS.endless);
+  S=newState(assist,SETTINGS.freq,SETTINGS.game!=="shift",SETTINGS.game==="sandbox");
   S.live=true;
   resetWorld();
 }

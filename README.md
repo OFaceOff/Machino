@@ -15,7 +15,7 @@ No Machino você é o controlador de tráfego ferroviário de uma cidade inteira
 - Grátis, sem anúncios, sem rastreio e sem conta
 - Roda no navegador, sem instalar nada, e funciona sem internet
 - Disponível em português e inglês
-- Turno de 10 minutos ou modo interminável, com dinheiro e loja de upgrades
+- Turno de 10 minutos, modo interminável ou Sandbox com dinheiro infinito, com loja de upgrades
 - Configurações, recordes, dinheiro e upgrades ficam salvos apenas no seu navegador
 
 ## Como jogar
@@ -49,6 +49,7 @@ Depois acesse `http://localhost:8123`.
 
 - **Turno:** cerca de 10 minutos, com recorde. Três colisões encerram o turno.
 - **Interminável:** sem tempo limite e sem fim por colisões. As colisões continuam custando dinheiro. Para terminar, abra o menu e escolha **Encerrar partida**.
+- **Sandbox:** modo livre para brincar, com dinheiro infinito e sem fim. Os upgrades podem ser comprados e removidos à vontade e ficam separados: nada feito no Sandbox altera o caixa, os upgrades ou os recordes das outras partidas. A Loja aberta pelo menu principal é sempre a das partidas normais.
 
 ### Modos
 
