@@ -1,14 +1,14 @@
 "use strict";
 const LIFE={};
 
-function carGeometry(kind,special){
+function carGeometry(kind){
   const b=new Builder();
   const glass="#2b3440",wheel="#141416";
   const wheels=(len,w)=>{for(const x of [-len/2+4,len/2-4])for(const z of [-w/2,w/2])b.box(x,0,z,4.4,3.2,1.8,wheel)};
   if(kind==="car"){
     b.box(0,1.6,0,19,3.6,10,"#ffffff");
     b.box(-1.2,5.2,0,10,3.2,9.2,glass);
-    b.box(-1.6,8.4,0,8,.9,9.2,special==="police"?"#2a2d33":"#f2f2f2");
+    b.box(-1.6,8.4,0,8,.9,9.2,"#f2f2f2");
     wheels(19,10);
   }else if(kind==="truck"){
     b.box(10,1.8,0,9,9,11,"#ffffff");
@@ -60,14 +60,8 @@ function buildLife(){
   LIFE.beams=instanced(g,beam,beamMat,MAX);
   addGlow(LIFE.beams,beamMat,.42);
 
-  const police=new THREE.Group();
-  const red=new THREE.Mesh(new THREE.BoxGeometry(3,1.8,3.6),new THREE.MeshBasicMaterial({color:"#ff2a2a"}));
-  const blue=new THREE.Mesh(new THREE.BoxGeometry(3,1.8,3.6),new THREE.MeshBasicMaterial({color:"#2a6bff"}));
-  red.position.set(-1.6,10.2,-2);
-  blue.position.set(-1.6,10.2,2);
-  police.add(red,blue);
-  g.add(police);
-  LIFE.police={group:police,red,blue};
+  LIFE.police=buildUnit(policeModel());
+  LIFE.police.group.scale.setScalar(.84);
 
   const body=new THREE.CylinderGeometry(1.9,2.1,5.4,7);
   body.translate(0,3.6,0);
@@ -171,9 +165,9 @@ function updateLife(time,dt){
   let beams=0;
   cars.forEach((car,index)=>{
     const k=LIFE.kinds[car.kind],i=count[car.kind]++;
-    place(k.body,i,car.x,.6,car.z,car.a);
+    place(k.body,i,car.x,.6,car.z,car.a,index===LIFE.policeIndex?0:1);
     place(k.lamps,i,car.x,.6,car.z,car.a);
-    paint(k.body,i,index===LIFE.policeIndex?"#eef0f4":car.color);
+    paint(k.body,i,car.color);
     place(LIFE.beams,beams++,car.x,1.5,car.z,car.a);
   });
   for(const kind in LIFE.kinds){
@@ -188,8 +182,7 @@ function updateLife(time,dt){
     LIFE.police.group.position.set(cop.x,.6,cop.z);
     LIFE.police.group.rotation.y=-cop.a;
     const on=Math.floor(time*3)%2;
-    LIFE.police.red.visible=!on;
-    LIFE.police.blue.visible=!!on;
+    LIFE.police.lights.forEach((l,i)=>l.l.visible=i===on);
   }
   updatePeople(time,dt);
   let changed=false;

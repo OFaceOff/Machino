@@ -109,6 +109,8 @@ Para recomeçar do zero, use **Configurações > Zerar dinheiro e upgrades**.
 
 Carros e pedestres circulam pelas ruas, o guindaste trabalha no pátio e, de tempos em tempos, bombeiros, ambulância e polícia saem para atender ocorrências. É tudo cenário: não exige nenhuma ação sua.
 
+Os veículos de emergência usam pinturas do Rio de Janeiro: caminhão do CBMERJ, ambulância do SAMU 192 e viatura da PMERJ. As pinturas ficam reunidas em uma única imagem dentro de `js/liveries.js`, para o jogo continuar abrindo direto do arquivo.
+
 Ao lado do pátio de cargas fica a entrada de caminhões. Eles chegam pela Avenida Brasil, fazem fila, são carregados pelo guindaste e saem pela Rua dos Ferroviários, tirando os containers do mapa. Quando um trem chega para descarregar, o guindaste dá prioridade a ele.
 
 Quando as cancelas começam a fechar, o sino da passagem de nível toca. Ele, as sirenes e o alarme de incêndio ficam mais fortes quando a câmera está perto. Para trocar um som, substitua o arquivo de mesmo nome em `assets/sounds/`. Os pontos de repetição de `police.mp3`, `housealarm.mp3` e `trainsignal.mp3` são definidos em `js/sounds.js` e podem precisar de ajuste.
@@ -135,6 +137,7 @@ Machino/
 | `economy.js`, `dispatcher.js` | Dinheiro, upgrades e Estação Central Automática |
 | `traffic.js`, `trucks.js`, `emergency.js`, `police.js` | Trânsito, caminhões de carga, bombeiros, ambulância e polícia |
 | `base3d.js`, `city.js`, `tracks.js`, `camera.js` | Cena 3D, cidade, trilhos e câmera |
+| `fleet3d.js`, `liveries.js` | Modelos e pinturas dos veículos de emergência |
 | `vehicles.js`, `rollingstock.js`, `steam3d.js`, `trains3d.js`, `repair3d.js`, `crane.js`, `trucks3d.js`, `rescue3d.js`, `police3d.js` | Modelos e animações 3D |
 | `music.js`, `sounds.js` | Música do menu e sons dos veículos |
 | `i18n.js` | Textos em português e inglês |

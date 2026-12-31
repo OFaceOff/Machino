@@ -1,18 +1,6 @@
 "use strict";
 const COPS3D={units:{},people:{cop:[],thief:[],suspect:[]},cones:[],stop:null,time:0};
 
-function policeGeometry(){
-  const b=new Builder(),white="#eef1f5",blue="#1f4b86",glass="#22303f",wheel="#141416";
-  for(const x of [-7.4,7.4])for(const z of [-5,5])b.box(x,0,z,5,3.8,1.8,wheel);
-  b.box(0,1.8,0,23,4.4,10.4,white);
-  b.box(-.5,3.2,0,11,2.4,10.7,blue);
-  b.box(8.6,6.2,0,5.4,.5,10,blue);
-  b.box(-1.6,6.2,0,11.4,3.8,9.4,glass);
-  b.box(-1.9,10,0,9,1,9.6,white);
-  b.box(11.8,2.6,0,.8,2,8.4,"#cfd4d8");
-  return b.geometry();
-}
-
 function getawayGeometry(){
   const b=new Builder(),body="#7a1f26",glass="#1b232d",wheel="#141416";
   for(const x of [-6.4,6.4])for(const z of [-5,5])b.box(x,0,z,4.6,3.6,1.8,wheel);
@@ -74,8 +62,8 @@ function buildCone(){
 }
 
 function buildPolice(){
-  COPS3D.units.police=buildUnit(policeGeometry(),-1.9,11.8,["#ff2a1a","#2a6bff"]);
-  COPS3D.units.suspect=buildUnit(getawayGeometry(),0,0,[]);
+  COPS3D.units.police=buildUnit(policeModel());
+  COPS3D.units.suspect=buildUnit({body:getawayGeometry()});
   COPS3D.people.cop=[buildCop(),buildCop()];
   COPS3D.people.thief=[buildThief()];
   COPS3D.people.suspect=[addArms(buildPerson("#c4622a","#2f3138","#2b211a","#c4622a"),"#c4622a")];

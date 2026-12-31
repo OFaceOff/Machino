@@ -2,59 +2,6 @@
 const SCENE3D={units:{},people:{fire:[],ambulance:[]},flames:[],smoke:[],fire:null,water:null,hoses:null,stretcher:null,scorch:null,site:null};
 const WATER_DROPS=70;
 
-function engineGeometry(){
-  const b=new Builder(),red="#d92b1f",glass="#22303f",wheel="#141416";
-  for(const x of [-13,-6,12])for(const z of [-6,6])b.box(x,0,z,6,5,2.4,wheel);
-  b.box(0,2.6,0,38,2.6,11,"#33363b");
-  b.box(-6,5,0,26,8.4,12,red);
-  b.box(13,5,0,12,10.6,12,red);
-  b.box(18.6,10.4,0,1.2,4,10.6,glass);
-  b.box(13,10.6,0,7,3.6,12.3,glass);
-  b.box(0,7.4,0,38.4,1.4,12.4,"#f4f1e6");
-  for(let x=-16;x<4;x+=7)b.box(x,9.4,0,5,3,12.4,"#a51f16");
-  for(const z of [-3.4,3.4])b.box(-4,15.4,z,32,1,1,"#cfd4d8");
-  for(let x=-19;x<12;x+=3.4)b.box(x,15.5,0,.8,.7,6.8,"#cfd4d8");
-  b.box(-17,13.4,0,3,2.4,8,"#8b9096");
-  b.box(19.6,3,0,1,2.4,11.4,"#cfd4d8");
-  return b.geometry();
-}
-
-function ambulanceGeometry(){
-  const b=new Builder(),white="#f4f6f7",glass="#22303f",wheel="#141416",red="#d8322a";
-  for(const x of [-9,9])for(const z of [-5.6,5.6])b.box(x,0,z,6,4.6,2.2,wheel);
-  b.box(0,2.4,0,30,2,10.6,"#33363b");
-  b.box(-4,4.4,0,22,11,11.6,white);
-  b.box(11,4.4,0,8,7,11.6,white);
-  b.box(10,11.4,0,5,3.6,11,glass);
-  b.box(0,7,0,30.2,1.8,11.9,red);
-  b.box(-5,9.6,0,2.4,5,12,red);
-  b.box(-5,10.9,0,6.4,2.4,12.1,red);
-  b.box(-4,15.4,0,9,.7,3,red);
-  b.box(-4,15.45,0,3,.7,9,red);
-  b.box(15.2,3,0,.8,2,10,"#cfd4d8");
-  return b.geometry();
-}
-
-function buildUnit(geometry,barX,barY,colors){
-  const group=new THREE.Group();
-  const body=new THREE.Mesh(geometry,GFX.solid);
-  body.castShadow=true;
-  body.receiveShadow=true;
-  group.add(body);
-  const lights=colors.map((color,i)=>{
-    const l=new THREE.Mesh(new THREE.BoxGeometry(3,2,4),new THREE.MeshBasicMaterial({color}));
-    l.position.set(barX,barY,i?3:-3);
-    group.add(l);
-    const halo=new THREE.Sprite(new THREE.SpriteMaterial({map:GFX.glowTexture,color,transparent:true,blending:THREE.AdditiveBlending,depthWrite:false,opacity:.8}));
-    halo.scale.set(34,34,1);
-    halo.position.set(barX,barY+1,i?4:-4);
-    group.add(halo);
-    return {l,halo};
-  });
-  GFX.scene.add(group);
-  return {group,lights};
-}
-
 function buildPerson(coat,legs,helmet,stripe){
   const b=new Builder();
   b.box(0,0,0,2.6,4,3.6,legs);
@@ -71,8 +18,8 @@ function buildPerson(coat,legs,helmet,stripe){
 }
 
 function buildRescue(){
-  SCENE3D.units.fire=buildUnit(engineGeometry(),13,16.8,["#ff2a1a","#ffb020"]);
-  SCENE3D.units.ambulance=buildUnit(ambulanceGeometry(),9,16.2,["#ff2a1a","#2a6bff"]);
+  SCENE3D.units.fire=buildUnit(fireModel());
+  SCENE3D.units.ambulance=buildUnit(ambulanceModel());
   SCENE3D.people.fire=[0,1,2].map(()=>buildPerson("#3b3a34","#2b2a27","#f2c230","#e8f26a"));
   SCENE3D.people.ambulance=[0,1].map(()=>buildPerson("#f1f3f4","#2a557f","#ffffff","#d8322a"));
 
