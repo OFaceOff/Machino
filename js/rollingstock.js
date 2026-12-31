@@ -5,13 +5,11 @@ const PAINT={
   white:"#e9ebee",grey:"#8a929c",silver:"#dfe3e7",crimson:"#c8342c"
 };
 
-const LIVERIES=[
-  {main:"#2f74d0",dark:"#1d4a88",light:"#63a6e4",stripe:"#f2c230"},
-  {main:"#2f9e58",dark:"#1c6b39",light:"#6cc98d",stripe:"#f4f1e6"},
-  {main:"#7d4fc4",dark:"#523289",light:"#aa87e2",stripe:"#f2c230"},
-  {main:"#13999d",dark:"#0b6568",light:"#58c7c8",stripe:"#ff8a3d"},
-  {main:"#4b586e",dark:"#2b3342",light:"#8490a6",stripe:"#3fd4c2"}
+const METRO=[
+  {nose:"#1d8fe0",noseTop:"#3aa6ee",body:"#b7bec6",rib:"#8f97a1",door:"#ccd1d7",roof:"#a7abb1",sweep:false},
+  {nose:"#1c4db8",noseTop:"#2a62d0",body:"#e9ecef",rib:"#c2c7ce",door:"#9ba2ac",roof:"#c9cdd3",sweep:true}
 ];
+const METRO_MASK="#15171b",METRO_PANTO="#d8291d";
 
 function outward(b,pts,color,centre){
   const [p,q,r]=pts;
@@ -143,68 +141,116 @@ function pantograph(b,x,up){
   for(const z of [-5,5])b.box(x,top-.35,z,1.6,.4,.6,P.iron);
 }
 
-function electricLoco(b,lit,L){
-  const P=PAINT;
-  bogie(b,-11,2);
-  bogie(b,11,2);
-  b.box(0,2.6,0,9,2.6,9.4,P.iron);
-  b.box(0,5,0,36.4,1.2,13.2,P.frame);
-  loft(b,[[-18,6.2,9,6.6],[18,6.2,9,6.6]],L.dark);
-  const front=[18,9,14.6,6.6,15.8],back=[-18,9,14.6,6.6,-15.8];
-  loft(b,[back,front],L.main,L.light);
-  b.box(0,8.5,0,36.4,1,13.4,L.stripe);
-  loft(b,[[-14.8,14.6,15.8,5.4,-13.8],[14.8,14.6,15.8,5.4,13.8]],L.light);
-  for(const [end,dir] of [[front,1],[back,-1]]){
-    pane(lit,end,dir,-.86,-.07,.26,.86);
-    pane(lit,end,dir,.07,.86,.26,.86);
-    b.box(dir*18.12,7.6,0,.24,1,8,L.stripe);
-    for(const z of [-4.6,4.6])b.box(dir*18.2,6.5,z,.3,1,1.4,dir>0?P.lamp:P.red);
-    for(const side of [-1,1]){
-      const x=dir*18.2;
-      outward(b,[[x,9,side*6.6],[x,7.8,side*6.6],[x,6.4,0],[x,7.6,0]],L.stripe,[0,8,0]);
+function shell(b,sections,color,top,dir){
+  const rings=sections.map(([xb,xt,y0,y1,hw,r])=>[[-hw+.7,y0],[hw-.7,y0],[hw,y0+.9],[hw,y1-r],[hw-r*.3,y1-r*.3],[hw-r,y1],[-hw+r,y1],[-hw+r*.3,y1-r*.3],[-hw,y1-r],[-hw,y0+.9]].map(([w,y])=>[dir*(xb+(xt-xb)*(y-y0)/(y1-y0)),y,w]));
+  const middle=list=>[0,1,2].map(i=>list.reduce((sum,p)=>sum+p[i],0)/list.length);
+  for(let i=0;i<rings.length-1;i++){
+    const near=rings[i],far=rings[i+1],centre=middle([...near,...far]);
+    for(let j=0;j<near.length;j++){
+      const k=(j+1)%near.length;
+      outward(b,[near[j],near[k],far[k],far[j]],j>2&&j<8&&top?top:color,centre);
     }
   }
-  for(const z of [-6.66,6.66]){
-    for(const x of [-13,13])lit.box(x,10.6,z,2.8,2.8,.14,P.glass);
-    for(let x=-8;x<=8;x+=4){
-      b.box(x,10.2,z,2.8,3.4,.12,L.dark);
-      for(const y of [11,12,13])b.box(x,y,z*1.015,2.4,.22,.08,P.iron);
-    }
-  }
-  pantograph(b,-7,true);
-  pantograph(b,7,false);
-  couplers(b);
+  const centre=middle(rings.flat());
+  outward(b,rings[0],color,centre);
+  outward(b,rings[rings.length-1],color,centre);
 }
 
-function coach(b,lit,cab,L){
-  const P=PAINT;
+function armPantograph(b,x,dir){
+  const red=METRO_PANTO,at=d=>x+dir*d;
+  for(const dx of [-2.4,2.4])for(const w of [-2.2,2.2])b.cyl(x+dx,14.6,w,.5,1.2,PAINT.white,8);
+  for(const w of [-2.2,2.2])b.box(x,15.8,w,5.8,.45,.55,red);
+  for(const dx of [-2.4,2.4])b.box(x+dx,15.8,0,.55,.45,4.9,red);
+  b.box(at(-1.6),16,0,1.7,.9,2.2,red);
+  strut(b,[at(-1.6),16.6,0],[at(3.2),18.4,0],.95,red);
+  strut(b,[at(-2.8),16.4,0],[at(2.4),18.7,0],.35,red);
+  strut(b,[at(3.2),18.4,0],[at(-.6),20.4,0],.65,red);
+  b.box(at(-.6),20.4,0,1.5,.5,9.4,red);
+  for(const w of [-1,1])strut(b,[at(-.6),20.7,w*4.6],[at(-.6),19.7,w*6],.45,red);
+  b.box(at(-.6),20.9,0,.6,.3,7,"#3a3d43");
+}
+
+function metroFront(b,lit,dir,L){
+  const P=PAINT,face=y=>19.7-2.5*(y-4.9)/9.5;
+  const patch=(target,pts,off,color)=>outward(target,pts.map(([w,y])=>[dir*(face(y)+off),y,w]),color,[0,9,0]);
+  const rect=(target,w0,w1,y0,y1,off,color)=>patch(target,[[w0,y0],[w1,y0],[w1,y1],[w0,y1]],off,color);
+  shell(b,[[10,10,5.4,15.2,6.68,1.7],[15.4,14.9,5.2,15.2,6.62,1.9],[18.4,16.5,4.9,14.9,6.15,2.1],[19.7,17.2,4.9,14.4,5.3,2.1]],L.nose,L.noseTop,dir);
+  patch(b,[[-4.5,8.6],[4.5,8.6],[4.5,12.8],[3.5,14.1],[-3.5,14.1],[-4.5,12.8]],.1,METRO_MASK);
+  rect(b,-2.8,2.8,5.1,8.6,.1,METRO_MASK);
+  if(L.sweep)patch(b,[[-3.5,14.1],[3.5,14.1],[2.8,14.4],[-2.8,14.4]],.1,METRO_MASK);
+  patch(lit,[[-3.8,9.6],[3.8,9.6],[3.8,12.4],[2.9,13.3],[-2.9,13.3],[-3.8,12.4]],.2,P.glass);
+  rect(b,-1.9,1.9,13.5,13.9,.2,"#4a515b");
+  strut(b,[dir*(face(8.9)+.45),8.9,.7],[dir*(face(11.9)+.45),11.9,-1.8],.34,"#50555d");
+  rect(b,-2.3,.35,7,8.3,.22,P.white);
+  rect(b,-.6,.15,7.2,8.1,.27,"#1e62b4");
+  rect(b,.6,2.3,7,8.3,.22,P.white);
+  rect(b,.9,2,7.3,7.65,.27,"#1e62b4");
+  rect(b,1.1,2,7.75,8,.27,"#1b9aa0");
+  for(const w of [-3.9,3.9]){
+    if(L.sweep){
+      b.tube(dir*(face(7)+.2),7,w,.62,.4,P.lamp);
+      b.tube(dir*(face(8.6)+.2),8.6,w,.5,.4,P.red);
+    }else{
+      b.tube(dir*(face(6.9)+.1),6.9,w,.85,.4,"#c9ced6");
+      b.tube(dir*(face(6.9)+.3),6.9,w,.55,.3,P.lamp);
+      rect(b,w-1.35,w+1.35,8.4,8.85,.25,P.red);
+    }
+  }
+  b.box(dir*16.8,3.5,0,3.2,1.5,9,P.iron);
+  b.box(dir*19.5,3.9,0,1.8,1.1,2.4,P.iron);
+  b.box(dir*20.3,3.7,0,.7,1.5,1.7,P.hub);
+  for(const side of [-1,1]){
+    b.box(dir*12.6,5.9,side*6.66,2.5,7.6,.08,METRO_MASK);
+    b.box(dir*12.6,6,side*6.71,2.1,7.3,.08,L.nose);
+    lit.box(dir*12.6,9.6,side*6.76,1.3,2.8,.06,P.glass);
+    for(const x of [11,14.2])b.box(dir*x,6.8,side*6.76,.24,5.6,.14,P.silver);
+  }
+}
+
+function metroCar(b,lit,cab,L,panto){
+  const P=PAINT,dir=cab||1,front=cab?10:18.6,length=front+18.6,mid=dir*(front-18.6)/2;
   bogie(b,-12,2);
   bogie(b,12,2);
   b.box(-3,2.9,0,6,2,10.4,P.iron);
   b.box(4,2.9,0,4,2,10.4,P.frame);
-  b.box(0,4.9,0,36.4,.9,12.6,P.frame);
-  const end=cab?[-18,8.9,13.8,6.6,-15.4]:[-18,8.9,13.8,6.6];
-  loft(b,[[-18,5.8,8.9,6.6],[18,5.8,8.9,6.6]],L.main);
-  loft(b,[end,[18,8.9,13.8,6.6]],P.white);
-  b.box(0,8.5,0,36.3,.8,13.34,L.stripe);
-  const from=cab?-15:-17.6,mid=(from+17.6)/2,len=17.6-from;
-  loft(b,[[from,13.8,15,6,from+.6],[17.6,13.8,15,6]],P.grey);
-  b.box(mid,15,0,len-3,.6,7.6,P.roofDark);
-  for(const x of [-7,8])b.box(x,15.6,0,6,.8,5.6,P.silver);
-  for(const z of [-6.66,6.66]){
-    for(let x=-10.4;x<=10.6;x+=4.2)lit.box(x,10.1,z,3.1,2.7,.14,P.glass);
-    for(const x of [cab?-13.6:-15,15]){
-      b.box(x,6,z,2.7,7,.1,P.silver);
-      lit.box(x,10.2,z*1.012,1.5,2.4,.08,P.glass);
+  b.box(cab?-dir*1.6:0,4.9,0,cab?33.4:36.6,.9,12.6,P.frame);
+  shell(b,[[-18.6,-18.6,5.6,14.2,6.6,.9],[front,front,5.6,14.2,6.6,.9]],L.body,L.roof,dir);
+  const doors=cab?[-12.6,-3.4,4.6]:[-11.6,0,11.6];
+  const windows=cab?[[-17,2.2],[-8,4],[.6,3.2]]:[[-16.2,2.8],[-5.8,5],[5.8,5],[16.2,2.8]];
+  for(const side of [-1,1]){
+    if(!L.sweep)for(const y of [6.5,7.3,8.1,12.9])b.box(mid,y,side*6.61,length-.3,.18,.05,L.rib);
+    else b.box(mid,12.6,side*6.62,length-.1,.75,.06,L.nose);
+    for(const x of doors){
+      b.box(dir*x,5.9,side*6.64,4.3,7.2,.06,L.rib);
+      b.box(dir*x,6,side*6.66,3.9,6.9,.06,L.door);
+      b.box(dir*x,6,side*6.7,.24,6.9,.04,"#50545b");
+      for(const dx of [-1,1])lit.box(dir*x+dx,9.1,side*6.71,1.15,3.1,.04,P.glass);
+    }
+    for(const [x,w] of windows){
+      b.box(dir*x,8.9,side*6.64,w+.5,3.6,.06,"#23262c");
+      lit.box(dir*x,9.15,side*6.69,w,3.1,.04,P.glass);
+    }
+    if(cab&&L.sweep)outward(b,[[10,5.8],[10,13.3],[6.8,13.3],[8.8,5.8]].map(([x,y])=>[dir*x,y,side*6.65]),L.nose,[dir*9,9.5,0]);
+    if(cab&&!L.sweep)for(let column=0;column<3;column++){
+      const size=.66-column*.15;
+      for(let row=0;row<6;row++)b.box(dir*(9.5-column*.95-(row%2)*.45),6.2+row*1.15,side*6.66,size,size,.06,L.nose);
     }
   }
-  b.box(18.5,6,0,1.1,7.2,7,P.iron);
+  b.box(mid,14.2,0,length-3,.45,8.2,"#868a91");
+  for(const x of cab?[-12,-2]:[-9,8]){
+    b.box(dir*x,14.6,0,7,1,6.6,"#b3b8bf");
+    for(const dx of [-2,0,2])b.box(dir*x+dx,15.6,0,.5,.14,5.4,P.roofDark);
+  }
+  for(let x=-16.6;x<front-1;x+=2.6)for(const w of [-5.35,5.35])b.box(dir*x,14.15,w,1.4,.6,.8,"#6f737a");
+  if(panto||cab)armPantograph(b,cab?dir*5.8:0,dir);
   if(cab){
-    pane(lit,end,-1,-.86,-.07,.2,.82);
-    pane(lit,end,-1,.07,.86,.2,.82);
-    for(const z of [-4.2,4.2])b.box(-18.15,6.6,z,.3,1,1.4,P.red);
-  }else b.box(-18.5,6,0,1.1,7.2,7,P.iron);
-  couplers(b);
+    metroFront(b,lit,dir,L);
+    b.box(-dir*18.9,6,0,1.1,7.4,7.2,"#2b2d32");
+    b.box(-dir*19.4,4.3,0,1.8,.9,1.6,P.iron);
+  }else{
+    for(const x of [-18.9,18.9])b.box(x,6,0,1.1,7.4,7.2,"#2b2d32");
+    couplers(b);
+  }
 }
 
 function expressCar(b,lit,dir,panto){
@@ -301,11 +347,8 @@ function carModel(type,role,variant){
     bogie(b,-12,2);
     bogie(b,12,2);
     repairCar(b,lit,role);
-  }else if(type==="px"){
-    const livery=LIVERIES[variant%LIVERIES.length];
-    if(lead)electricLoco(b,lit,livery);
-    else coach(b,lit,tail,livery);
-  }else if(type==="bb"){
+  }else if(type==="px")metroCar(b,lit,lead?1:tail?-1:0,METRO[variant%METRO.length],variant>=METRO.length);
+  else if(type==="bb"){
     if(lead)engineFront(b,lit);
     else if(role==="rear")engineRear(b,lit);
     else if(role==="tender")tender(b,load);

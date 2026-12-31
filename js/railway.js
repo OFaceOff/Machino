@@ -6,7 +6,7 @@ const TYPES={
   cg:{code:"CG",cars:7,vmax:66,points:140,budget:140,color:"#e0921f",need:8},
   bb:{code:"EP",cars:7,vmax:62,points:300,budget:180,color:"#e8c24a",need:0}
 };
-const LIVERY_COUNT=5,SPECIAL_WINDOW=[70,420];
+const LIVERY_COUNT=2,SPECIAL_WINDOW=[70,420];
 
 const FREQ=[{id:"low",gap:1.75,base:2,max:5,every:150},{id:"normal",gap:1,base:3,max:8,every:90},{id:"high",gap:.76,base:3,max:9,every:75},{id:"rush",gap:.55,base:5,max:9,every:60}];
 

@@ -41,7 +41,7 @@ Depois acesse `http://localhost:8123`.
 | Paradas | Passageiros param na Central do Vale e, na linha de Alto Verde, também na Estação Jardim. Alguns cargueiros descarregam containers no pátio, e os caminhões levam os containers embora. Expressos passam direto. |
 | Passagens de nível | As cancelas fecham sozinhas. Um trem parado sobre a rua gera reclamação. |
 | Manutenção | De vez em quando um trem de reparos interdita uma via. Mande os outros trens por outra. |
-| Composições | Passageiros e expressos chegam com 3 a 6 vagões, e os trens de passageiros variam de cor. |
+| Composições | Passageiros e expressos chegam com 3 a 6 vagões, e os trens de passageiros têm a cara dos trens urbanos do Rio, em duas pinturas: inox com cabine azul clara ou branco com cabine azul escura. |
 | Trem comemorativo | Uma vez por turno, em um momento sorteado, o EP 2027 aparece: uma grande locomotiva a vapor puxando os números 2, 0, 2 e 7 enfeitados. |
 | Fim do turno | O turno dura cerca de 10 minutos na velocidade 1x. Três colisões encerram o jogo antes. |
 

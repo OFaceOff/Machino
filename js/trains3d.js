@@ -12,7 +12,7 @@ function buildTrainView(tr){
   const seedNo=Number(tr.id.split(" ")[1]),boxes=tr.box?[]:null;
   for(let i=0;i<n;i++){
     const role=extras?["head","rear","tender"][i]||"digit":i===0?"head":boxes?"flat":i===n-1&&tr.type!=="cg"?"tail":"mid";
-    const variant=tr.type==="px"?tr.livery||0:tr.type==="cg"&&role==="mid"?(seedNo*7+i*5)%3+(seedNo%2?0:3):tr.type==="ex"&&i===1?1:0;
+    const variant=tr.type==="px"?(tr.livery||0)+(role==="mid"&&i===2&&n>4?METRO.length:0):tr.type==="cg"&&role==="mid"?(seedNo*7+i*5)%3+(seedNo%2?0:3):tr.type==="ex"&&i===1?1:0;
     const model=carModel(tr.type,role,variant);
     const car=new THREE.Group();
     const body=new THREE.Mesh(model.body,GFX.solid);
