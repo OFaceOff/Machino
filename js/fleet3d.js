@@ -36,20 +36,10 @@ function decalTop(b,name,x0,x1,z0,z1,y,view){
   decal(b,name,pts.map(([x,z])=>[x,y+DECAL_GAP,z]));
 }
 
-function rideWheels(b,xs,reach,size,hubs){
-  for(const x of xs)for(const side of [-1,1]){
-    b.box(x,0,side*reach,size,size,2.6,"#121316");
-    if(!hubs)continue;
-    const z=side*(reach+1.35),q=size*.22;
-    b.box(x,size/2-q,z,q*2,q*2,.2,"#9a9da2");
-    b.box(x-q/2,size/2-q,z+side*.08,q,q,.2,"#62666d");
-    b.box(x+q/2,size/2,z+side*.08,q,q,.2,"#62666d");
-  }
-}
-
 function fireModel(){
   const b=new Builder(),d=new Builder(),red="#b81d18",dark="#26282d",steel="#9a96a0";
-  rideWheels(b,[11.4,-7,-13.6],5.4,5.6,true);
+  carWheel(b,11.4,6.1,2.6);
+  for(const x of [-13.6,-7])carWheel(b,x,6.4,2.6);
   b.box(0,2.2,0,37,2.2,10,dark);
   b.box(19.7,2.2,0,1.8,2.8,12.6,"#a9adb3");
   for(const z of [-4.6,4.6])b.box(20.65,2.9,z,.2,1.4,2,"#f3f1e8");
@@ -80,7 +70,8 @@ function fireModel(){
 
 function ambulanceModel(){
   const b=new Builder(),d=new Builder(),white="#f0f2f4",red="#c8291d",dark="#141a26";
-  rideWheels(b,[10.4,-9],5.1,5.4,false);
+  carWheel(b,11.6,5.9,2.45);
+  carWheel(b,-9.4,6.1,2.45);
   b.box(0,1.8,0,29.6,1.8,10,"#2a2d33");
   b.box(15.5,2.2,0,1.2,2,11.8,"#9ea3aa");
   b.box(12.75,3,0,4.5,6,11.4,white);
@@ -106,7 +97,7 @@ function ambulanceModel(){
 
 function policeModel(){
   const b=new Builder(),d=new Builder(),white="#eef1f5",glass="#10161f";
-  rideWheels(b,[7.2,-7.2],4.7,4.4,false);
+  for(const x of [-7.6,7.6])carWheel(b,x,5.3,2.1);
   b.box(0,1.8,0,24,4.8,10.4,white);
   b.box(12.4,2,0,.9,1.6,9.6,"#9ea3aa");
   b.box(-12.4,2,0,.9,1.6,9.6,"#2a2d33");
