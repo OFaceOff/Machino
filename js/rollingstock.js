@@ -363,7 +363,7 @@ function carModel(type,role,variant){
     if(lead)engineFront(b,lit);
     else if(role==="rear")engineRear(b,lit);
     else if(role==="tender")tender(b,load);
-    else digitWagon(b);
+    else heritageCoach(b,lit,role==="coachTail");
   }else if(type==="ex")expressCar(b,lit,lead?1:tail?-1:0,variant===1);
   else if(type==="dp"){
     if(lead)suburbanLoco(b,lit);

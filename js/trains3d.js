@@ -23,10 +23,10 @@ function buildTrainView(tr){
     GFX.doorInside=litMaterial("#22252b","#c9a46a");
   }
   const n=carsOf(tr),group=new THREE.Group(),cars3d=[];
-  const extras=tr.type==="bb"?{digits:[],figures:[],rods:[],forward:true,smoke:makeSmoke(group)}:null;
+  const extras=tr.type==="bb"?{rods:[],smoke:makeSmoke(group)}:null;
   const seedNo=Number(tr.id.split(" ")[1]),boxes=tr.box?[]:null;
   for(let i=0;i<n;i++){
-    const role=extras?["head","rear","tender"][i]||"digit":i===0?"head":boxes?"flat":i===n-1&&tr.type!=="cg"?"tail":"mid";
+    const role=extras?["head","rear","tender"][i]||(i===n-1?"coachTail":"coach"):i===0?"head":boxes?"flat":i===n-1&&tr.type!=="cg"?"tail":"mid";
     const model=carModel(tr.type,role,carVariant(tr,role,i,n,seedNo));
     const car=new THREE.Group();
     const body=new THREE.Mesh(model.body,GFX.solid);
@@ -125,6 +125,15 @@ function shopProgress(tr){
   return job?clamp(tr.dwell/needOf(tr,job),0,1):-1;
 }
 
+const LIFT_HEIGHT=12;
+
+function shopLift(p){
+  const park=SHOP_PHASES[1],back=SHOP_PHASES[2];
+  if(p<park||p>=back)return 0;
+  const q=(p-park)/(back-park);
+  return LIFT_HEIGHT*ease(clamp(q/.24,0,1))*ease(clamp((1-q)/.24,0,1));
+}
+
 function shopPose(tr,home,p,dir){
   const e=E[tr.path[tr.path.length-1].e],zp=home.z,zs=MAP.shop.z[e.id];
   const from=home.x,turn=MAP.shop.out[dir],join=turn-dir*MAP.shop.run,[,leave,park,back,couple]=[0,...SHOP_PHASES];
@@ -182,13 +191,12 @@ function updateTrains(selected){
         if(next)p=shopPose(tr,p,shop,p.x>next.x?1:-1);
       }
       if(tr.type==="st"&&model!==v.cars[0])setFill(model,wagonFill(tr,i,n));
-      model.position.set(p.x,1.2,p.z);
+      model.position.set(p.x,1.2+(shop>=0&&model===v.cars[0]?shopLift(shop):0),p.z);
       model.rotation.y=-p.a+(tr.flip?Math.PI:0);
       if(tr.crash)model.rotation.y+=(i%2?.22:-.18);
       moveDoors(model,edge,open);
     }
     if(v.extras){
-      orderDigits(v.extras);
       turnRods(v.extras.rods,tr.s);
       updateSmoke(v.extras.smoke,v.cars[0],tr);
     }

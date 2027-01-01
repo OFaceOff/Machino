@@ -138,5 +138,5 @@ function boot(data){
   requestAnimationFrame(frame);
 }
 addEventListener("DOMContentLoaded",()=>{
-  window.claude?.hot?.ready?window.claude.hot.ready(boot):boot(window.claude?.hot?.data??{});
+  LOADING.arrive(()=>{window.claude?.hot?.ready?window.claude.hot.ready(boot):boot(window.claude?.hot?.data??{})});
 });

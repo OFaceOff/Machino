@@ -33,10 +33,53 @@ const MUSIC=(()=>{
   ];
   const SONG=[...INTRO,...VERSE,...VERSE,...BRIDGE];
   const BRIDGE_START=SONG.length-BRIDGE.length;
+  const RIDE_BEAT=60/104,RIDE_BAR=RIDE_BEAT*4;
+  const RIDE_CHORDS={
+    G:{notes:[55,59,62,67],bass:43},
+    D:{notes:[54,57,62,66],bass:38},
+    Em:{notes:[55,59,64,67],bass:40},
+    C:{notes:[55,60,64,67],bass:36},
+    Am:{notes:[57,60,64,69],bass:45},
+    Bm:{notes:[54,59,62,66],bass:47}
+  };
+  const DEPART=[["G",[]],["G",[]],["C",[]],["D",[]]];
+  const ROLL=[
+    ["G",[[0,74,1],[1.5,71,.5],[2,74,1],[3,76,1]]],
+    ["D",[[0,78,2],[2.5,74,1]]],
+    ["Em",[[0,76,1],[1.5,79,.5],[2,76,1],[3,71,1]]],
+    ["C",[[0,72,2.5]]],
+    ["G",[[0,74,1],[1.5,71,.5],[2,74,1],[3,79,1]]],
+    ["D",[[0,81,1.5],[1.5,78,.5],[2,74,2]]],
+    ["C",[[0,76,1],[1,79,1],[2,76,1],[3,72,1]]],
+    ["D",[[0,74,3]]]
+  ];
+  const HILLS=[
+    ["Em",[[0,79,1.5],[2,83,1.5]]],
+    ["C",[[0,81,1],[1,79,1],[2,76,2]]],
+    ["G",[[0,74,1.5],[2,71,1],[3,74,1]]],
+    ["D",[[0,78,3]]],
+    ["Em",[[.5,79,.5],[1,81,.5],[1.5,83,1],[3,79,1]]],
+    ["C",[[0,84,1.5],[1.5,83,.5],[2,79,2]]],
+    ["Am",[[0,81,1],[1,76,1],[2,72,1],[3,76,1]]],
+    ["D",[[0,74,2],[2.5,78,1]]]
+  ];
+  const TUNNEL=[["G",[]],["Bm",[]],["C",[]],["D",[]]];
+  const VALLEY=[
+    ["Am",[[0,69,2],[2,72,2]]],
+    ["D",[[0,74,3],[3,76,1]]],
+    ["G",[[0,79,2],[2,74,2]]],
+    ["Em",[[0,76,3]]],
+    ["C",[[0,72,2],[2,76,2]]],
+    ["D",[[0,78,2],[2,81,2]]],
+    ["G",[[0,79,3]]],
+    ["D",[]]
+  ];
+  const RIDE=[...DEPART,...ROLL,...HILLS,...TUNNEL,...ROLL,...VALLEY];
   const hz=note=>440*Math.pow(2,(note-69)/12);
-  let session=null,position=0;
+  const position={menu:0,ride:0};
+  let session=null;
 
-  function build(ctx){
+  function build(ctx,beat=BEAT){
     const out=ctx.createGain(),glue=ctx.createDynamicsCompressor();
     glue.threshold.value=-18;
     glue.ratio.value=3;
@@ -53,7 +96,7 @@ const MUSIC=(()=>{
     room.connect(wet).connect(out);
 
     const echo=ctx.createDelay(1),feedback=ctx.createGain(),damp=ctx.createBiquadFilter();
-    echo.delayTime.value=BEAT*.75;
+    echo.delayTime.value=beat*.75;
     feedback.gain.value=.28;
     damp.frequency.value=2600;
     echo.connect(damp).connect(feedback).connect(echo);
@@ -145,23 +188,63 @@ const MUSIC=(()=>{
     if(index===0)whistle(rack,time(1));
   }
 
-  function pump(){
-    const {rack}=session,now=rack.ctx.currentTime;
-    if(rack.ctx.state!=="running")return;
-    if(session.next<now)session.next=now+.05;
-    while(session.next<now+AHEAD){
-      scheduleBar(rack,position,session.next);
-      session.next+=BAR;
-      position=(position+1)%SONG.length;
+  function scheduleRide(rack,index,at){
+    const [name,tune]=RIDE[index],chord=RIDE_CHORDS[name],time=beat=>at+beat*RIDE_BEAT;
+    chord.notes.forEach((note,i)=>{
+      voice(rack,{type:"triangle",freq:hz(note),at,attack:.3,hold:RIDE_BAR-.4,release:.6,peak:.016,cut:1300,pan:(i-1.5)*.25,room:true});
+      for(const beat of [0,2.5])voice(rack,{type:"sine",freq:hz(note+12),at:time(beat),attack:.006,release:.45,peak:.018,pan:(i-1.5)*-.18,room:true});
+    });
+    for(const [beat,note,length] of [[0,chord.bass,1.4],[2,chord.bass,.4],[2.5,chord.bass+7,1]]){
+      voice(rack,{type:"sine",freq:hz(note),at:time(beat),attack:.012,hold:length*RIDE_BEAT*.5,release:.22,peak:.085});
+      voice(rack,{type:"triangle",freq:hz(note+12),at:time(beat),attack:.012,release:length*RIDE_BEAT*.6,peak:.028,cut:600});
+    }
+    for(const beat of [0,2]){
+      const kick=voice(rack,{type:"sine",freq:110,at:time(beat),attack:.004,release:.22,peak:.11});
+      kick.frequency.setValueAtTime(110,time(beat));
+      kick.frequency.exponentialRampToValueAtTime(45,time(beat)+.12);
+    }
+    for(let beat=0;beat<4;beat++){
+      const low=beat%2;
+      hit(rack,time(beat),"bandpass",low?1150:1700,3,low?.03:.045,.05,low?.35:-.35);
+      hit(rack,time(beat+.25),"bandpass",low?1150:1700,3,low?.022:.032,.05,low?.35:-.35);
+      hit(rack,time(beat+.5),"highpass",7000,.7,.01,.05,.15);
+      if(low)hit(rack,time(beat),"bandpass",1900,.8,.028,.13,0);
+    }
+    for(const [beat,note,length] of tune){
+      voice(rack,{type:"triangle",freq:hz(note),at:time(beat),attack:.008,release:length*RIDE_BEAT+.5,peak:.062,pan:.22,cut:2600,room:true,echo:true});
+      voice(rack,{type:"sine",freq:hz(note)*2,at:time(beat),attack:.004,release:.2,peak:.012,pan:.22,room:true});
+    }
+    if(!tune.length){
+      for(let step=0;step<8;step++)
+        voice(rack,{type:"triangle",freq:hz(chord.notes[[0,1,2,3,2,1,2,3][step]]+12),at:time(step/2),attack:.005,release:.3,peak:.022,cut:2200,pan:step%2?.4:-.4,echo:true});
     }
   }
 
-  function start(ctx){
-    if(session)return;
-    const rack=build(ctx),now=ctx.currentTime;
+  const TRACKS={
+    menu:{beat:BEAT,bar:BAR,level:LEVEL,bars:SONG.length,schedule:scheduleBar},
+    ride:{beat:RIDE_BEAT,bar:RIDE_BAR,level:.6,bars:RIDE.length,schedule:scheduleRide}
+  };
+
+  function pump(){
+    const {rack,name}=session,track=TRACKS[name],now=rack.ctx.currentTime;
+    if(rack.ctx.state!=="running")return;
+    if(session.next<now)session.next=now+.05;
+    while(session.next<now+AHEAD){
+      track.schedule(rack,position[name],session.next);
+      session.next+=track.bar;
+      position[name]=(position[name]+1)%track.bars;
+    }
+  }
+
+  function start(ctx,name="menu"){
+    if(session){
+      if(session.name===name)return;
+      stop();
+    }
+    const track=TRACKS[name],rack=build(ctx,track.beat),now=ctx.currentTime;
     rack.out.gain.setValueAtTime(0,now);
-    rack.out.gain.linearRampToValueAtTime(LEVEL,now+1.2);
-    session={rack,next:now+.08,timer:setInterval(pump,150)};
+    rack.out.gain.linearRampToValueAtTime(track.level,now+1.2);
+    session={rack,name,next:now+.08,timer:setInterval(pump,150)};
     pump();
   }
 
@@ -176,5 +259,5 @@ const MUSIC=(()=>{
     setTimeout(()=>rack.out.disconnect(),700);
   }
 
-  return {start,stop,build,scheduleBar,bars:SONG.length,seconds:BAR,level:LEVEL,playing:()=>!!session};
+  return {start,stop,build,tracks:TRACKS,playing:()=>session?session.name:""};
 })();

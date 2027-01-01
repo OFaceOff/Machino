@@ -1,5 +1,5 @@
 "use strict";
-const LAKE_VIEW={ready:false,gantry:null,stones:null,sparks:null,workers:null,boats:[],ducks:[],blades:null};
+const LAKE_VIEW={ready:false,gantry:null,stones:null,sparks:null,workers:null,lifts:{},clock:0,boats:[],ducks:[],blades:null};
 const PLOT={shop:[440,1650,1300,2320],quarry:[2690,175,3425,520]};
 
 function insidePoly(pts,x,z){
@@ -353,6 +353,12 @@ function lakeWorkshop(){
     }
     for(const dz of [-18,18])s.box(870,34,zs+dz,166,3,3,"#e4a81f");
     layer.paint.rect(832,zs-6.4,908,zs+6.4,1.05,"#2b2926");
+    for(const x of [MAP.shop.x-25,MAP.shop.x+25])for(const dz of [-10.5,10.5]){
+      s.box(x,0,zs+dz,6,1.2,6,"#3a3c40");
+      s.box(x,1.2,zs+dz,3,25,3,"#f2b21b");
+      for(let y=4;y<24;y+=5)s.box(x,y,zs+dz,3.2,1.4,3.2,"#2b2c2f");
+      s.box(x,26.2,zs+dz,4,2,4,"#c8342c");
+    }
   }
   const wheelset=(x,z)=>{
     s.tube(x,5.4,z,1,19,"#3a3d40",Math.PI/2,8);
@@ -367,15 +373,35 @@ function lakeWorkshop(){
   signBoard(26,540,1678,96,12,20);
 }
 
+function hauledRoad(x){
+  const s=layer.solid,gravel="#776d5f",rut="#625a4e",{load}=QUARRY.road;
+  s.rect(x-13,158,x+13,load+12,.95,gravel);
+  s.rect(x-10,load-34,x+74,load+4,.93,gravel);
+  s.rect(x-13,158,x+13,175,1.38,gravel);
+  for(const dx of [-7,7])s.rect(x+dx-2,176,x+dx+2,load,.99,rut);
+  for(let z=180;z<load-40;z+=18)for(const side of [-1,1])s.box(x+side*14.5,0,z,3,2.6,5,"#b6babb",sr(-.3,.3));
+  keep(x-24,140,x+24,load+14);
+}
+
 function lakeQuarry(group){
   const s=layer.solid,rock=["#9ea4a9","#888e93","#b6babb","#7b8288","#a6a7a3"];
+  const drive=QUARRY.road.x,cut=27;
   for(let level=0;level<3;level++){
     const z=205+level*56,h=58-level*19;
-    for(let x=2715;x<3405;x+=46){
-      s.box(x+23,0,z+(2-level)*2+sr(-4,4),47,h+sr(-4,5),58,spick(rock),0,spick(rock));
+    for(const [from,to] of [[2715,drive-cut],[drive+cut,3405]]){
+      const count=Math.max(1,Math.round((to-from)/46)),step=(to-from)/count;
+      for(let k=0;k<count;k++)s.box(from+(k+.5)*step,0,z+(2-level)*2+sr(-4,4),step+.4,h+sr(-4,5),58,spick(rock),0,spick(rock));
     }
   }
-  for(let x=2705;x<3420;x+=34)s.box(x+sr(-6,6),0,180+sr(-8,8),sr(36,56),sr(62,92),sr(24,40),spick(rock),sr(-.4,.4));
+  for(let x=2705;x<3420;x+=34){
+    if(Math.abs(x-drive)<62)continue;
+    s.box(x+sr(-6,6),0,180+sr(-8,8),sr(36,56),sr(62,92),sr(24,40),spick(rock),sr(-.4,.4));
+  }
+  for(const side of [-1,1]){
+    s.box(drive+side*36,0,182,18,66,30,spick(rock),side*.12);
+    for(let z=196;z<340;z+=24)s.box(drive+side*sr(24,28),0,z+sr(-6,6),sr(7,12),sr(6,16),sr(9,15),spick(rock),sr(0,3));
+  }
+  hauledRoad(drive);
   for(let i=0;i<150;i++){
     const x=sr(2710,3410),z=sr(372,505);
     if(!nearRail(x,z,24)&&quarryClear(x,z))s.box(x,0,z,sr(3,10),sr(2,7),sr(3,10),spick(rock),sr(0,3));
@@ -483,17 +509,81 @@ function lakeMoving(group){
   LAKE_VIEW.sparks.frustumCulled=false;
   LAKE_VIEW.sparks.count=0;
   group.add(LAKE_VIEW.sparks);
-  LAKE_VIEW.workers=[0,1,2,3].map(i=>{
-    const g=new THREE.Group(),b=new Builder();
-    b.box(0,0,0,3.4,6,4,"#2c4a78");
-    b.box(0,6,0,4.4,7,5.4,"#f08a24");
-    b.box(0,13,0,3.6,3.6,3.6,"#d9a47a");
-    b.box(0,16.6,0,5,2,5,i%2?"#f4f4f0":"#f2c43d");
-    g.add(b.mesh(GFX.solid,true));
-    g.visible=false;
-    group.add(g);
-    return g;
+  LAKE_VIEW.workers=WORKER_ROUTES.map((route,i)=>{
+    const w=shopWorker(i);
+    Object.assign(w,{route,next:1,x:route[0][0],z:route[0][1],wait:srand()*3,job:null,turn:0,stride:srand()*6});
+    group.add(w.body);
+    return w;
   });
+  LAKE_VIEW.lifts={};
+  for(const [id,zs] of Object.entries(MAP.shop.z))LAKE_VIEW.lifts[id]=shopDeck(group,zs);
+}
+
+const WORKER_ROUTES=[
+  [[800,1942],[905,1942],[905,1952],[800,1952]],
+  [[985,2044],[780,2044],[780,2036],[985,2036]],
+  [[790,1862],[950,1862],[950,1850],[790,1850]],
+  [[950,2122],[790,2122],[790,2134],[950,2134]],
+  [[646,2046],[742,2046],[778,1990],[778,2040]],
+  [[1060,1945],[1150,1945],[1150,2036],[1060,2036]],
+  [[972,1942],[972,2036],[944,2036],[944,1942]]
+];
+
+function shopWorker(i){
+  const body=new THREE.Group(),trunk=new Builder(),hat=i%3===0?"#f4f4f0":"#f2c43d";
+  trunk.box(0,6,0,4.4,7,5.4,"#f08a24");
+  trunk.box(0,8.2,0,4.6,1,5.6,"#f6f1da");
+  trunk.box(0,13,0,3.6,3.6,3.6,"#d9a47a");
+  trunk.box(0,16.6,0,5,2,5,hat);
+  trunk.box(1.6,16.6,0,3.4,.6,4.4,hat);
+  body.add(trunk.mesh(GFX.solid,true));
+  const limb=(x,y,z,build)=>{
+    const b=new Builder();
+    build(b);
+    const m=b.mesh(GFX.solid,true);
+    m.position.set(x,y,z);
+    body.add(m);
+    return m;
+  };
+  const legs=[-1.3,1.3].map(z=>limb(0,6,z,b=>{
+    b.box(0,-6,0,2.6,6,2.2,"#2c4a78");
+    b.box(.5,-6,0,3.4,1.4,2.3,"#2b2c2f");
+  }));
+  const arms=[-3.4,3.4].map((z,k)=>limb(0,12.4,z,b=>{
+    b.box(0,-5.6,0,1.8,5.8,1.6,"#f08a24");
+    b.box(0,-7,0,1.6,1.5,1.5,"#d9a47a");
+    if(k===1&&i%2===0){
+      b.box(0,-10,0,4.4,3,2.2,"#c8342c");
+      b.box(0,-7.2,0,2.4,.5,.6,"#3a3c40");
+    }
+  }));
+  body.scale.setScalar(.72);
+  return {body,legs,arms};
+}
+
+function shopDeck(group,zs){
+  const b=new Builder(),deck=new THREE.Group();
+  b.box(0,0,0,46,1.4,15,"#4a4d55");
+  for(const z of [-7.6,7.6])for(let k=0;k<12;k++)b.box(-21+k*3.82,0,z,3.82,1.4,.3,k%2?"#f2b21b":"#222328");
+  for(const z of [-4.7,4.7])b.box(0,1.4,z,46,.5,1,"#b4b9c0");
+  for(const x of [-25,25])for(const dz of [-10.5,10.5]){
+    b.box(x,-.8,dz,4.8,3.2,4.8,"#c98c10");
+    b.box(x-Math.sign(x)*1.6,0,dz*.8,3,1.4,4,"#59616a");
+  }
+  deck.add(b.mesh(GFX.solid,true));
+  deck.position.set(MAP.shop.x,1,zs);
+  const steel=new THREE.MeshLambertMaterial({color:"#d4d9de"}),shaft=new THREE.CylinderGeometry(1.5,1.5,1,10);
+  const pistons=[];
+  for(const dx of [-16,16])for(const dz of [-3,3]){
+    const m=new THREE.Mesh(shaft,steel);
+    m.position.set(MAP.shop.x+dx,1,zs+dz);
+    m.castShadow=true;
+    m.visible=false;
+    group.add(m);
+    pistons.push(m);
+  }
+  group.add(deck);
+  return {deck,pistons,height:0};
 }
 
 function lakeNature(){
@@ -517,6 +607,7 @@ function buildLakeScenery(group){
   lakeTown();
   lakeMoving(group);
   buildStreetFurniture();
+  CITY.lamps=CITY.lamps.filter(([x,z])=>Math.abs(x-QUARRY.road.x)>28||z>200);
   lakeNature();
   buildMargins();
   LAKE_VIEW.ready=true;
@@ -539,31 +630,81 @@ function updateScenery(time){
   LAKE_VIEW.blades.rotation.z=time*.55;
   updateDigger(time);
   updateQuarry(time);
+  updateHauler(time);
   updateShopFloor(time);
 }
 
+function walkTo(w,x,z,dt){
+  const dx=x-w.x,dz=z-w.z,d=Math.hypot(dx,dz),step=34*dt;
+  if(d<=step){w.x=x;w.z=z;return true}
+  w.x+=dx/d*step;
+  w.z+=dz/d*step;
+  w.turn=Math.atan2(-dz,dx);
+  w.stride+=dt*9;
+  return false;
+}
+
+function animateWorker(w,mode,time){
+  const swing=mode==="walk"?Math.sin(w.stride)*.6:0;
+  w.legs[0].rotation.z=swing;
+  w.legs[1].rotation.z=-swing;
+  w.arms[0].rotation.z=mode==="work"?1.1+Math.sin(time*9+w.stride)*.55:-swing*.8;
+  w.arms[1].rotation.z=mode==="work"?.9:swing*.8;
+  w.body.position.set(w.x,.9+(mode==="walk"?Math.abs(Math.cos(w.stride))*.5:0),w.z);
+  w.body.rotation.y=w.turn;
+}
+
 function updateShopFloor(time){
-  const sparks=LAKE_VIEW.sparks;
-  let n=0,w=0;
+  const sparks=LAKE_VIEW.sparks,dt=clamp(time-LAKE_VIEW.clock,0,.1),heights={},jobs=[];
+  LAKE_VIEW.clock=time;
+  let n=0;
   for(const tr of S.trains){
     const p=shopProgress(tr);
-    if(p<SHOP_PHASES[1]||p>=SHOP_PHASES[2]||w>=LAKE_VIEW.workers.length)continue;
-    const view=TRAINVIEW.get(tr);
-    if(!view)continue;
-    const at=view.cars[0].position;
-    for(const [dx,dz,a] of [[13,12,-2.2],[-14,-12,.9]]){
-      const worker=LAKE_VIEW.workers[w++];
-      worker.visible=true;
-      worker.position.set(at.x+dx,.6+Math.abs(Math.sin(time*5+w))*.8,at.z+dz);
-      worker.rotation.y=a;
-    }
+    if(p<.02||p>=SHOP_PHASES[2])continue;
+    const id=tr.path[tr.path.length-1].e,view=TRAINVIEW.get(tr);
+    if(!view||!MAP.shop.z[id])continue;
+    const zs=MAP.shop.z[id],height=shopLift(p);
+    heights[id]=height;
+    jobs.push({key:id+":a",x:MAP.shop.x+12,z:zs+14.5,face:Math.PI/2},{key:id+":b",x:MAP.shop.x-14,z:zs-14.5,face:-Math.PI/2});
+    if(p<SHOP_PHASES[1])continue;
     for(let i=0;i<20&&n<sparks.instanceMatrix.count;i++){
       const u=(time*1.9+i*.137)%1,a=i*2.4;
-      sparkMatrix.makeTranslation(at.x+11+Math.cos(a)*u*11,8+Math.sin(u*Math.PI)*8-u*6,at.z+8+Math.sin(a)*u*9);
+      sparkMatrix.makeTranslation(MAP.shop.x+12+Math.cos(a)*u*9,5+height+Math.sin(u*Math.PI)*7-u*6,zs+7+Math.sin(a)*u*7);
       sparks.setMatrixAt(n++,sparkMatrix);
     }
   }
-  for(;w<LAKE_VIEW.workers.length;w++)LAKE_VIEW.workers[w].visible=false;
   sparks.count=n&&Math.sin(time*7)>-.6?n:0;
   sparks.instanceMatrix.needsUpdate=true;
+  for(const [id,lift] of Object.entries(LAKE_VIEW.lifts)){
+    lift.height=heights[id]||0;
+    lift.deck.position.y=1+lift.height;
+    for(const m of lift.pistons){
+      m.visible=lift.height>.2;
+      m.scale.y=Math.max(.1,lift.height);
+      m.position.y=1+lift.height/2;
+    }
+  }
+  const workers=LAKE_VIEW.workers;
+  for(const w of workers)if(w.job&&!jobs.some(j=>j.key===w.job.key))w.job=null;
+  for(const job of jobs){
+    if(workers.some(w=>w.job&&w.job.key===job.key))continue;
+    const free=workers.filter(w=>!w.job).sort((a,b)=>Math.hypot(a.x-job.x,a.z-job.z)-Math.hypot(b.x-job.x,b.z-job.z))[0];
+    if(free)free.job=job;
+  }
+  for(const w of workers){
+    let mode="idle";
+    if(w.job){
+      if(walkTo(w,w.job.x,w.job.z,dt)){w.turn=w.job.face;mode="work"}
+      else mode="walk";
+    }else if(w.wait>0)w.wait-=dt;
+    else{
+      const [x,z]=w.route[w.next];
+      mode="walk";
+      if(walkTo(w,x,z,dt*.6)){
+        w.next=(w.next+1)%w.route.length;
+        w.wait=Math.random()<.4?1+Math.random()*3:0;
+      }
+    }
+    animateWorker(w,mode,time);
+  }
 }

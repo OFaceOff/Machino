@@ -196,3 +196,13 @@ aside h2{font:600 14px var(--display);color:var(--dim);padding:10px 14px 6px}
   .card{padding:18px 16px}
   .card h1{font-size:26px}
 }
+#loading{position:fixed;inset:0;z-index:30;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;padding:20px;background:var(--desk);font-family:var(--display);text-align:center;transition:opacity .35s}
+#loading[hidden]{display:none}
+#loading.out{opacity:0}
+#loading strong{font-size:30px}
+#loading p{color:var(--dim);font-size:15px}
+#loading .rails{position:relative;width:240px;height:30px;overflow:hidden;background:repeating-linear-gradient(90deg,#6b5a48 0 6px,transparent 6px 18px) bottom/100% 10px no-repeat}
+#loading .rails::after{content:"";position:absolute;left:0;right:0;bottom:6px;height:3px;background:#8fa0b0}
+#loading .rails i{position:absolute;bottom:10px;left:0;width:90px;height:16px;border-radius:3px 10px 3px 3px;background:linear-gradient(90deg,#e8731c 0 26px,transparent 26px 30px,#e8731c 30px 56px,transparent 56px 60px,var(--amber) 60px);animation:loading-train 1.5s linear infinite}
+@keyframes loading-train{from{transform:translateX(-96px)}to{transform:translateX(244px)}}
+@media (prefers-reduced-motion:reduce){#loading .rails i{animation:none;left:75px}}

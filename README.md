@@ -45,8 +45,8 @@ Escolha em **Nova partida > Mapa**. Trocar de mapa com uma partida em andamento 
 Na Lagoa da Pedra:
 
 - **Passageiros:** só o trem a diesel, que para na Estação Lagoa da Pedra.
-- **Pedreira:** o trem de brita para na via de carregamento e o pórtico enche os vagões.
-- **Oficina:** alguns cargueiros deixam os vagões no estacionamento, a locomotiva vai sozinha para o reparo, volta, engata e segue viagem.
+- **Pedreira:** o trem de brita para na via de carregamento e o pórtico enche os vagões. A escavadeira carrega um caminhão, que sai cheio pela rua e volta vazio.
+- **Oficina:** alguns cargueiros deixam os vagões no estacionamento, a locomotiva vai sozinha para o reparo, sobe no elevador, volta, engata e segue viagem.
 - **Outras cargas:** minério, tanques, madeira e vagões fechados, além do trem comemorativo 2027.
 
 As regras abaixo sobre Central do Vale, Estação Jardim, contêineres, caminhões e trens urbanos valem só para o mapa Central do Vale.
@@ -61,7 +61,7 @@ As regras abaixo sobre Central do Vale, Estação Jardim, contêineres, caminhõ
 | Passagens de nível | As cancelas fecham sozinhas. Um trem parado sobre a rua gera reclamação. |
 | Manutenção | De vez em quando um trem de reparos interdita uma via. Mande os outros trens por outra. |
 | Composições | Passageiros chegam com 2 a 7 vagões e expressos com 3 a 6. Os trens de passageiros têm a cara dos trens urbanos do Rio, em duas pinturas: inox com cabine azul clara ou branco com cabine azul escura. |
-| Trem comemorativo | Uma vez por turno, em um momento sorteado, o EP 2027 aparece: uma grande locomotiva a vapor puxando os números 2, 0, 2 e 7 enfeitados. |
+| Trem comemorativo | Uma vez por turno, em um momento sorteado, o EP 2027 aparece: uma grande locomotiva a vapor puxando vagões de passageiros laranja. |
 | Fim do turno | O turno dura cerca de 10 minutos na velocidade 1x. Três colisões encerram o jogo antes. |
 
 ### Tipos de partida
@@ -159,12 +159,12 @@ Machino/
 | `base3d.js`, `city.js`, `central3d.js`, `tracks.js`, `camera.js` | Cena 3D, cidade, estação central, trilhos e câmera |
 | `fleet3d.js`, `liveries.js` | Modelos e pinturas dos veículos de emergência |
 | `scenery_lake.js`, `quarry3d.js`, `vehicles.js`, `cars3d.js`, `rollingstock.js`, `steam3d.js`, `freight3d.js`, `trains3d.js`, `repair3d.js`, `crane.js`, `trucks3d.js`, `rescue3d.js`, `police3d.js` | Cenário da Lagoa da Pedra, modelos e animações 3D |
-| `music.js`, `sounds.js` | Música do menu e sons dos veículos |
+| `music.js`, `sounds.js`, `loading.js` | Músicas do menu e da partida, sons dos veículos e tela de carregamento |
 | `i18n.js` | Textos em português e inglês |
 
 ## Tecnologias
 
-HTML, CSS e JavaScript puro, sem etapa de build. Os gráficos usam [three.js](https://threejs.org/) r149, incluído em `vendor/` sob licença MIT. A música do menu é gerada pelo próprio navegador.
+HTML, CSS e JavaScript puro, sem etapa de build. Os gráficos usam [three.js](https://threejs.org/) r149, incluído em `vendor/` sob licença MIT. As músicas do menu e da partida são geradas pelo próprio navegador.
 
 ## Licença
 

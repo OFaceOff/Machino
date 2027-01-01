@@ -3,30 +3,31 @@ const QUARRY={
   digger:{x:2800,z:420,s:.85},
   rubble:{x:2764,z:388},
   pile:{x:2851,z:442,r:30,h:28},
-  truck:{x:3150,z:418,s:.72},
+  road:{x:2842,street:140,load:384,s:.72,scoops:4},
   belt:{from:[2880,464],z:512,y:54,x0:2975,x1:3300},
   rest:2990
 };
 const QUARRY_ROCK=["#8b8175","#9a948a","#7c766c","#a7a197"];
 const DIG_CYCLE=[
-  [0,0,54,30,-.5],
-  [.9,0,58,12,-1.25],
-  [1.9,0,45,12,.1],
-  [2.5,0,42,17,.85],
-  [3.3,0,42,44,.85],
-  [4.7,1,54,50,.85],
-  [5.2,1,57,49,.5],
-  [5.9,1,58,49,-2.1],
-  [6.5,1,57,49,-2.1],
-  [7.9,0,54,30,-.5]
+  [0,0,54,30,.5],
+  [.9,0,58,12,1.25],
+  [1.9,0,45,12,-.1],
+  [2.5,0,42,17,-.85],
+  [3.3,0,42,44,-.85],
+  [4.7,1,54,50,-.85],
+  [5.2,1,57,49,-.5],
+  [5.9,1,58,49,2.1],
+  [6.5,1,57,49,2.1],
+  [7.9,0,54,30,.5]
 ];
-const DIGGER={ready:false,clock:0,last:0,stock:.6,upper:null,boom:null,stick:null,bucket:null,load:null,rams:[],falling:null,pile:null,belt:null,yaw:[0,0],loading:null,progress:0,feeding:false};
+const DIGGER={ready:false,clock:0,last:0,stock:.6,upper:null,boom:null,stick:null,bucket:null,load:null,rams:[],falling:null,pile:null,belt:null,yaw:[0,0],loading:null,progress:0,feeding:false,target:"pile"};
+const HAUL={state:"load",s:0,v:0,load:2,wait:0,clear:false,x:0,z:0,a:-Math.PI/2,body:null,layers:[],lamps:null,clock:0};
 const quarryMatrix=new THREE.Matrix4();
 
 const quarryClear=(x,z)=>{
   const q=QUARRY,[bx,bz]=q.belt.from;
+  if(Math.abs(x-q.road.x)<22&&z<q.road.load+30||x>q.road.x-10&&x<q.road.x+74&&z>350&&z<386)return false;
   if(Math.hypot(x-q.digger.x,z-q.digger.z)<32||Math.hypot(x-q.pile.x,z-q.pile.z)<q.pile.r+6)return false;
-  if(Math.abs(x-q.truck.x)<34&&Math.abs(z-q.truck.z)<18)return false;
   const dx=q.belt.x0-bx,dz=q.belt.z-bz,t=clamp(((x-bx)*dx+(z-bz)*dz)/(dx*dx+dz*dz),0,1);
   return Math.hypot(x-bx-dx*t,z-bz-dz*t)>9;
 };
@@ -117,14 +118,14 @@ function diggerArm(){
   prism(stick,[[-6,0],[-1,-3],[26,-1.4],[26,1.6],[2,3.4],[-5,3]],-1.9,1.9,main);
   stick.tube(0,0,0,2,6,dark,Math.PI/2,10);
   stick.tube(26,0,0,1.5,13,dark,Math.PI/2,10);
-  const shell=[[1,1],[-2,-2],[-3,-6.5],[0,-10],[5,-11],[11,-9]];
+  const shell=[[-1,1],[2,-2],[3,-6.5],[0,-10],[-5,-11],[-11,-9]];
   for(const [z0,z1] of [[4.8,6],[-6,-4.8]])prism(bucket,shell,z0,z1,shade);
   for(let i=0;i<shell.length-1;i++){
     const p=shell[i],q=shell[i+1];
     panel(bucket,[[p[0],p[1],-4.8],[q[0],q[1],-4.8],[q[0],q[1],4.8],[p[0],p[1],4.8]],i===0?main:shade);
   }
-  for(const z of [-3.6,0,3.6])prism(bucket,[[10.2,-9.9],[14.6,-8.2],[10.8,-7.8]],z-.8,z+.8,"#d4d9de");
-  for(let i=0;i<16;i++)load.box(sr(0,7.5),sr(-8.5,-4),sr(-3.4,3.4),sr(2.6,4.4),sr(2,3.6),sr(2.6,4),spick(QUARRY_ROCK),sr(0,3));
+  for(const z of [-3.6,0,3.6])prism(bucket,[[-10.2,-9.9],[-14.6,-8.2],[-10.8,-7.8]],z-.8,z+.8,"#d4d9de");
+  for(let i=0;i<16;i++)load.box(sr(-7.5,0),sr(-8.5,-4),sr(-3.4,3.4),sr(2.6,4.4),sr(2,3.6),sr(2.6,4),spick(QUARRY_ROCK),sr(0,3));
   return {boom:boom.mesh(GFX.solid,true),stick:stick.mesh(GFX.solid,true),bucket:bucket.mesh(GFX.solid,true),load:load.mesh(GFX.solid,true)};
 }
 
@@ -140,7 +141,8 @@ function buildDigger(group){
   body.scale.setScalar(s);
   group.add(body);
   const aim=p=>Math.atan2(-(p.z-z),p.x-x);
-  Object.assign(DIGGER,{upper,boom:arm.boom,stick:arm.stick,bucket:arm.bucket,load:arm.load,yaw:[aim(QUARRY.rubble),aim(QUARRY.pile)]});
+  const bed={x:QUARRY.road.x,z:QUARRY.road.load+12};
+  Object.assign(DIGGER,{upper,boom:arm.boom,stick:arm.stick,bucket:arm.bucket,load:arm.load,yaw:[aim(QUARRY.rubble),aim(QUARRY.pile),aim(bed)]});
   DIGGER.rams=[hydraulic(upper),hydraulic(upper),hydraulic(upper),hydraulic(upper)];
   DIGGER.falling=new THREE.InstancedMesh(new THREE.IcosahedronGeometry(2.1,0),new THREE.MeshLambertMaterial({color:"#8f877b",flatShading:true}),18);
   DIGGER.falling.frustumCulled=false;
@@ -159,13 +161,14 @@ function diggerKey(t){
 }
 
 function poseDigger(t){
-  const [swing,r,y,tilt]=diggerKey(t),L1=34,L2=26,dx=r-9,dy=y-17.5;
+  const [swing,reachOut,y,tilt]=diggerKey(t),truck=DIGGER.target==="truck";
+  const r=reachOut-(truck?8*swing:0),L1=34,L2=26,dx=r-9,dy=y-17.5;
   const d=clamp(Math.hypot(dx,dy),L1-L2+.5,L1+L2-.5);
   const lift=Math.atan2(dy,dx)+Math.acos(clamp((L1*L1+d*d-L2*L2)/(2*L1*d),-1,1));
   const elbow=[9+Math.cos(lift)*L1,6+Math.sin(lift)*L1];
   const reach=Math.atan2(y-11.5-elbow[1],r-elbow[0]);
   const tip=[elbow[0]+Math.cos(reach)*L2,elbow[1]+Math.sin(reach)*L2];
-  const yaw=DIGGER.yaw[0]+(DIGGER.yaw[1]-DIGGER.yaw[0])*swing;
+  const yaw=DIGGER.yaw[0]+(DIGGER.yaw[truck?2:1]-DIGGER.yaw[0])*swing;
   const on=(o,a,px,py)=>[o[0]+Math.cos(a)*px-Math.sin(a)*py,o[1]+Math.sin(a)*px+Math.cos(a)*py];
   DIGGER.upper.rotation.y=yaw;
   DIGGER.boom.rotation.z=lift;
@@ -177,7 +180,7 @@ function poseDigger(t){
   DIGGER.rams[0](foot,mid,-.8);
   DIGGER.rams[1](foot,mid,6.8);
   DIGGER.rams[2](on([9,6],lift,18,11.5),on(elbow,reach,-5.5,1.5),3);
-  DIGGER.rams[3](on(elbow,reach,8,4.2),on(tip,tilt,-1.2,1),3);
+  DIGGER.rams[3](on(elbow,reach,8,4.2),on(tip,tilt,1.6,.4),3);
   DIGGER.load.visible=t>1.6&&t<5.55;
   return {yaw,tip};
 }
@@ -187,13 +190,17 @@ function updateDigger(time){
   DIGGER.last=time;
   const before=DIGGER.clock,end=DIG_CYCLE[DIG_CYCLE.length-1][0];
   DIGGER.clock=(before+dt)%end;
-  const t=DIGGER.clock,{yaw,tip}=poseDigger(t),{x,z,s}=QUARRY.digger,pile=QUARRY.pile;
-  if(before<5.9&&t>=5.9)DIGGER.stock=Math.min(1,DIGGER.stock+.09);
+  if(before<3.3&&DIGGER.clock>=3.3)DIGGER.target=HAUL.state==="load"&&HAUL.load<QUARRY.road.scoops?"truck":"pile";
+  const t=DIGGER.clock,{yaw,tip}=poseDigger(t),{x,z,s}=QUARRY.digger,pile=QUARRY.pile,truck=DIGGER.target==="truck";
+  if(before<5.9&&t>=5.9){
+    if(truck)HAUL.load=Math.min(QUARRY.road.scoops,HAUL.load+1);
+    else DIGGER.stock=Math.min(1,DIGGER.stock+.09);
+  }
   const size=.55+.45*DIGGER.stock,falling=DIGGER.falling,pouring=t>5.35&&t<6.6;
   falling.count=pouring?falling.instanceMatrix.count:0;
   if(pouring){
-    const px=x+Math.cos(yaw)*(tip[0]+6)*s,pz=z-Math.sin(yaw)*(tip[0]+6)*s,top=(11.5+tip[1]-8)*s;
-    const ground=Math.max(2,pile.h*DIGGER.stock*(1-Math.hypot(px-pile.x,pz-pile.z)/(pile.r*size)));
+    const px=x+Math.cos(yaw)*(tip[0]+7)*s,pz=z-Math.sin(yaw)*(tip[0]+7)*s,top=(11.5+tip[1]-6)*s;
+    const ground=truck?(17+HAUL.load*3.2)*QUARRY.road.s:Math.max(2,pile.h*DIGGER.stock*(1-Math.hypot(px-pile.x,pz-pile.z)/(pile.r*size)));
     for(let i=0;i<falling.count;i++){
       const u=clamp((t-5.35-i*.045)/.5,0,1),spread=Math.sin(i*5.1)*4,depth=Math.cos(i*3.3)*4;
       const k=u>0&&u<1?1:.001;
@@ -285,16 +292,117 @@ function buildHauler(group){
   panel(b,[[2,13,-9.6],[2,13,9.6],[2,32,14],[2,32,-14]],main);
   panel(b,[[-33,13,-9.6],[-33,13,9.6],[-36,28,14],[-36,28,-14]],shade);
   b.box(8,32,0,13,1.6,27,main,0,"#f7c43a");
-  b.box(-16,13,0,32,10,18,"#8b8175");
-  for(let i=0;i<110;i++){
-    const x=sr(-31,-2),z=sr(-10.5,10.5),heap=(1-Math.abs(z)/12)*(1-Math.abs(x+16)/22);
-    b.box(x,21+heap*9*sr(.6,1),z,sr(3,6.4),sr(2.6,4.6),sr(3,6.4),spick(QUARRY_ROCK),sr(0,3));
+  const body=new THREE.Group();
+  body.add(b.mesh(GFX.solid,true));
+  HAUL.layers=[];
+  for(let k=0;k<QUARRY.road.scoops;k++){
+    const fill=new Builder(),base=13+k*3.2;
+    fill.box(-16,base,0,30+k,3.2,17+k*2.4,"#8b8175");
+    for(let i=0;i<30;i++){
+      const x=sr(-29,-3),z=sr(-8.5-k,8.5+k),heap=(1-Math.abs(z)/12)*(1-Math.abs(x+16)/20);
+      fill.box(x,base+2+Math.max(0,heap)*3.5*srand(),z,sr(3,6),sr(2.4,4.2),sr(3,6),spick(QUARRY_ROCK),sr(0,3));
+    }
+    const layerMesh=fill.mesh(GFX.solid,true);
+    body.add(layerMesh);
+    HAUL.layers.push(layerMesh);
   }
-  const truck=b.mesh(GFX.solid,true);
-  truck.position.set(QUARRY.truck.x,0,QUARRY.truck.z);
-  truck.rotation.y=Math.PI-.14;
-  truck.scale.setScalar(QUARRY.truck.s);
-  group.add(truck);
+  HAUL.lamps=new THREE.Mesh(lampGeometry(62,24),GFX.basic);
+  HAUL.lamps.position.set(-3,4,0);
+  GFX.nightOnly.push(HAUL.lamps);
+  HAUL.lamps.visible=false;
+  body.add(HAUL.lamps);
+  body.scale.setScalar(QUARRY.road.s);
+  group.add(body);
+  HAUL.body=body;
+  showHauler();
+}
+
+function haulRoutes(){
+  const {x,street,load}=QUARRY.road,east=W+MARGIN-20,lane=street+ROAD/2,back=street-ROAD/2;
+  const join=parts=>{
+    const pts=[],cum=[0];
+    for(const part of parts)for(const p of part.pts)if(!pts.length||Math.hypot(p[0]-pts[pts.length-1][0],p[1]-pts[pts.length-1][1])>.01)pts.push(p);
+    for(let i=1;i<pts.length;i++)cum.push(cum[i-1]+Math.hypot(pts[i][0]-pts[i-1][0],pts[i][1]-pts[i-1][1]));
+    return {pts,cum,len:cum[cum.length-1]};
+  };
+  return {
+    out:join([makeLine(x,load,x,188),makeLine(x,188,x+40,lane,[x,lane+16,x+16,lane]),makeLine(x+40,lane,east,lane)]),
+    back:join([makeLine(east,back,x+40,back),makeLine(x+40,back,x,170,[x+16,back,x,146]),makeLine(x,170,x,340),makeLine(x,340,x+44,368,[x,358,x+14,368])]),
+    reverse:join([makeLine(x+44,368,x,load,[x+12,368,x,368])])
+  };
+}
+const HAUL_ROUTES=haulRoutes();
+
+function showHauler(){
+  const h=HAUL;
+  if(h.state==="load")Object.assign(h,{x:QUARRY.road.x,z:QUARRY.road.load,a:-Math.PI/2});
+  h.body.visible=h.state!=="away"&&h.x<W+MARGIN-34;
+  h.body.position.set(h.x,.9,h.z);
+  h.body.rotation.y=-h.a;
+  h.layers.forEach((m,i)=>m.visible=i<h.load);
+}
+
+const haulLane=(dx,z)=>ROADS.lanes.filter(l=>l.dir==="h"&&l.dx===dx&&Math.abs(l.z0-z)<1);
+
+function haulClear(from,to){
+  const z=QUARRY.road.street+ROAD/2;
+  return !haulLane(1,z).some(l=>l.cars.some(c=>c.x>from&&c.x<to));
+}
+
+function haulGap(dx){
+  const z=QUARRY.road.street+dx*ROAD/2;
+  let stop=Infinity;
+  if(Math.abs(HAUL.z-z)>6)return stop;
+  for(const l of haulLane(dx,z))for(const c of l.cars){
+    const ahead=(c.x-HAUL.x)*dx;
+    if(ahead>0&&ahead<220)stop=Math.min(stop,Math.max(0,ahead-c.len/2-30));
+  }
+  return stop;
+}
+
+function driveHauler(dt){
+  const h=HAUL,{x,street}=QUARRY.road;
+  if(h.state==="load"){
+    const busy=DIGGER.target==="truck"&&DIGGER.clock>=3.3&&DIGGER.clock<6.8;
+    if(h.load>=QUARRY.road.scoops&&!busy)Object.assign(h,{state:"out",s:0,v:0,clear:false});
+    return;
+  }
+  if(h.state==="away"){
+    h.wait-=dt;
+    if(h.wait<=0)Object.assign(h,{state:"back",s:0,v:70,load:0,clear:false},pointAt(HAUL_ROUTES.back,0));
+    return;
+  }
+  const route=HAUL_ROUTES[h.state],top=h.state==="reverse"?20:Math.abs(h.z-street)<ROAD?78:46;
+  let stop=h.state==="out"?Infinity:route.len-h.s;
+  if(h.state==="out"&&!h.clear){
+    const gate=QUARRY.road.load-184-h.s;
+    if(gate<40&&haulClear(x-130,x+80))h.clear=true;
+    else stop=Math.min(stop,Math.max(0,gate));
+  }
+  if(h.state==="back"&&!h.clear){
+    const gate=W+MARGIN-20-(x+54)-h.s;
+    if(gate<60&&haulClear(x-120,x+50))h.clear=true;
+    else stop=Math.min(stop,Math.max(0,gate));
+  }
+  if(h.state==="out")stop=Math.min(stop,haulGap(1));
+  if(h.state==="back")stop=Math.min(stop,haulGap(-1));
+  h.v=Math.min(top,h.v+40*dt,Math.sqrt(2*60*stop));
+  h.s=Math.min(route.len,h.s+Math.min(h.v*dt,stop));
+  Object.assign(h,pointAt(route,h.s));
+  if(h.state==="reverse")h.a+=Math.PI;
+  if(h.s<route.len-.5)return;
+  if(h.state==="out")Object.assign(h,{state:"away",wait:12+Math.random()*14,load:0});
+  else Object.assign(h,{state:h.state==="back"?"reverse":"load",s:0,v:0});
+}
+
+function updateHauler(time){
+  if(!HAUL.body)return;
+  const dt=clamp(time-HAUL.clock,0,.1);
+  HAUL.clock=time;
+  if(dt>0)driveHauler(dt);
+  showHauler();
+  const onStreet=(HAUL.state==="out"||HAUL.state==="back")&&Math.abs(HAUL.z-QUARRY.road.street)<ROAD;
+  PRIORITY.blockers=onStreet?[HAUL]:[];
 }
 
 function buildConveyor(group){

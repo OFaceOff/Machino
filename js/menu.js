@@ -35,6 +35,7 @@ function setOption(key,value){
     syncButtons();
     if(MENU.screen)showScreen(MENU.screen,key);
   }
+  syncMusic();
 }
 
 function record(assist,freq,value){
@@ -82,8 +83,10 @@ function changeMap(id){
     stored=JSON.parse(localStorage.getItem(SETTINGS_KEY)).map===id;
     sessionStorage.setItem(SETUP_KEY,"1");
   }catch(e){}
-  if(!stored||/map=/.test(location.hash))location.hash="map="+id;
-  location.reload();
+  LOADING.leave(txt("mapNames")[id],txt("loading"),()=>{
+    if(!stored||/map=/.test(location.hash))location.hash="map="+id;
+    location.reload();
+  });
 }
 
 function reopenSetup(){
@@ -314,12 +317,14 @@ function wakeAudio(){
 }
 
 function syncMusic(){
-  if(SETTINGS.music&&MENU.screen&&UI.audio&&!document.hidden)MUSIC.start(UI.audio);
+  const riding=!MENU.screen;
+  const allowed=!riding||!!S&&!S.demo&&!SETTINGS.muted;
+  if(SETTINGS.music&&allowed&&UI.audio&&!document.hidden)MUSIC.start(UI.audio,riding?"ride":"menu");
   else MUSIC.stop();
 }
 
 function unlockAudio(){
-  if(!SETTINGS.music||!MENU.screen)return;
+  if(!SETTINGS.music)return;
   wakeAudio();
   syncMusic();
 }
