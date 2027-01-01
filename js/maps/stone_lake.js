@@ -15,9 +15,10 @@ const LAKE_MAP={
     B:{x:1380,z:1200,sw:{c:"bn",b:["pb1","b1"]},n:5},
     C:{x:1520,z:1200,sw:{c:"cl",b:["bn","nc"]},n:6},
     MW0:{x:0,z:340,t:"portal"},
-    NL0:{x:320,z:340,sw:{c:"w2",b:["nm1","ns1"]},n:7},
+    NL0:{x:320,z:340,sw:{c:"w2",b:["nm0","ns1"]},n:7},
     NA1:{x:420,z:250},NA2:{x:900,z:250},
-    NL1:{x:1000,z:340,sw:{c:"wj",b:["nm1","ns3"]},n:8},
+    NB1:{x:420,z:340},NB2:{x:900,z:340},
+    NL1:{x:1000,z:340,sw:{c:"wj",b:["nm2","ns3"]},n:8},
     N0:{x:1240,z:0,t:"portal"},
     NM:{x:1240,z:470,sw:{c:"n1",b:["nn0","wj"]},n:9},
     NS:{x:1240,z:540,sw:{c:"n1",b:["n2","ne"]},n:10},
@@ -56,8 +57,8 @@ const LAKE_MAP={
     ["p3","P3A","P3B",null,"loop","Desvio da Estação"],
     ["pb1","P1B","B",[1270,1120,1290,1200]],["pb2","P2B","B2"],["pb3","P3B","B2",[1235,1280,1235,1200]],["b1","B2","B"],
     ["bn","B","C"],
-    ["w2","MW0","NL0"],["nm1","NL0","NL1",null,"loop","Linha Norte"],
-    ["ns1","NL0","NA1",[370,340,370,250]],["ns2","NA1","NA2",null,"loop","Desvio das Flores"],["ns3","NA2","NL1",[950,250,950,340]],
+    ["w2","MW0","NL0"],["nm0","NL0","NB1"],["nm1","NB1","NB2",null,"platform","Plataforma das Flores 1","flores"],["nm2","NB2","NL1"],
+    ["ns1","NL0","NA1",[370,340,370,250]],["ns2","NA1","NA2",null,"platform","Plataforma das Flores 2","flores"],["ns3","NA2","NL1",[950,250,950,340]],
     ["wj","NL1","NM",[1150,340,1240,380]],["nn0","N0","NM"],["n1","NM","NS"],["n2","NS","NN"],
     ["nc","NN","C",[1240,1040,1400,1200]],
     ["ne","NS","NV0",[1240,640,1340,700]],["nbr","NV0","NV1",null,"loop","Viaduto Norte"],["nl","NV1","QJ",[2560,700,2600,640]],
@@ -92,7 +93,7 @@ const LAKE_MAP={
     ["S21","load","QL2"],["S22","load","QL1"],["S23","pass","QP2"],["S24","pass","QP1"],
     ["S25","ed2","ED2"],["S26","ed2","ED1"],
     ["S27","park1","PE1"],["S28","park1","PK1"],["S29","park2","PE2"],["S30","park2","PK2"],
-    ["S31","so2","SO2"],["S32","so2","SO1"]
+    ["S31","so2","SO2"],["S32","so2","SO1"],["S33","nm1","NB2"],["S34","nm1","NB1"]
   ],
   portals:{
     O:{node:"W0",entry:"w0",sig:"S1",name:"Monte Alegre",short:"MA",color:"#c08be8"},
@@ -103,7 +104,7 @@ const LAKE_MAP={
     S:{node:"S0",entry:"s0",sig:"S6",name:"Porto Fundo",short:"PF",color:"#9ad62f"}
   },
   dests:{O:["L","A","S"],M:["L","A","S"],N:["L","A","S"],L:["O","M","N"],A:["O","M","N"],S:["O","M","N"]},
-  stations:{lagoa:{name:"Estação Lagoa da Pedra",short:"Lagoa"}},
+  stations:{lagoa:{name:"Estação Lagoa da Pedra",short:"Lagoa"},flores:{name:"Estação das Flores",short:"Flores"}},
   streets:[
     ["h",140,0,3600,"Estrada do Alto"],
     ["h",620,0,920,"Rua das Flores"],
@@ -120,14 +121,14 @@ const LAKE_MAP={
   ],
   workTracks:["br1","br2","p1","p2","p3","ed2"],
   repairEnds:["O","L"],
-  doorSides:{p1:[[0,-1],[0,1]],p2:[[0,-1],[0,1]]},
+  doorSides:{p1:[[0,-1],[0,1]],p2:[[0,-1],[0,1]],nm1:[[0,-1]],ns2:[[0,1]]},
   bases:{
     fire:{x:420,z:955,street:900,half:19,speed:118},
     ambulance:{x:1060,z:955,street:900,half:15,speed:128},
     police:{x:1040,z:1445,street:1500,half:12,speed:132}
   },
   labels:[
-    ["placeLake",2010,20,920],["placeStation",902,58,1045],["placeQuarry",3100,88,360],
+    ["placeLake",2010,20,920],["placeFlores",690,62,196],["placeStation",902,58,1045],["placeQuarry",3100,88,360],
     ["placeShop",870,46,1990],["placeWagons",870,30,1760,true],
     ["placeFire",420,62,1030,true],["placeHealth",1070,66,975,true],["placePolice",1040,62,1400,true]
   ],
@@ -145,11 +146,12 @@ const LAKE_MAP={
     const turn=dir=>[out[dir],zp,out[dir]-dir*run,zs,[out[dir]-dir*run/3,zp,out[dir]-dir*run*2/3,zs]];
     return [turn(1),turn(-1),[out[-1]+run,zs,out[1]-run,zs]];
   }),
-  script:[["dp","O","L"],["st","O","A"],["lg","O","S"],["tk","M","L"],["ore","L","N"]],
+  script:[["dp","O","L"],["st","O","A"],["lg","O","S"],["dp","M","L"],["ore","L","N"]],
   pick(from){
+    if(from==="M"&&Math.random()<.4)return "dp";
     const r=Math.random();
     const type=r<.16?"dp":r<.36?"st":r<.52?"ore":r<.65?"tk":r<.77?"lg":r<.88?"bx":"cg";
-    if(type==="dp"&&!["O","L","A"].includes(from))return "ore";
+    if(type==="dp"&&!["O","M","L","A"].includes(from))return "ore";
     if(type==="st"&&(from==="L"||from==="S"))return "bx";
     return type;
   },
@@ -157,8 +159,8 @@ const LAKE_MAP={
     const jobs=[];
     let extra=0;
     if(type==="dp"){
-      if(!scripted)to=from==="O"?rnd(["L","A"]):"O";
-      jobs.push({k:"platform",st:"lagoa",done:false});
+      if(!scripted)to=from==="O"||from==="M"?rnd(["L","A"]):Math.random()<.45?"M":"O";
+      jobs.push({k:"platform",st:from==="M"||to==="M"?"flores":"lagoa",done:false});
     }else if(type==="st"){
       if(!scripted)to=from==="A"?rnd(["O","M","N"]):"A";
       jobs.push({k:"load",done:false});

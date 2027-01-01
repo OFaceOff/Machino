@@ -416,6 +416,152 @@ function lakeQuarry(group){
   buildQuarryMachines(group);
 }
 
+const HERD_AREA=[1486,2056,2356,2168];
+
+function cowParts(white){
+  const coat=white?"#f2efe8":"#8a5a38",mark=white?"#2f2b28":"#4f311d";
+  const body=new Builder(),head=new Builder(),leg=new Builder();
+  body.box(0,5,0,15,8,8,coat);
+  body.box(-3,13,0,6,.3,6,mark);
+  for(const side of [-1,1])body.box(side*2,6.6,side*4.05,5,4.6,.2,mark);
+  body.box(-7.9,6,0,.8,6.4,.8,coat);
+  body.box(-7.9,4.4,0,1.2,1.8,1.2,mark);
+  body.box(-3,3.8,0,4,1.4,4,"#e6b3a6");
+  head.box(2,-2,0,4.6,4.4,4,coat);
+  head.box(6,-2,0,6,6,5,coat);
+  head.box(9.6,-2,0,1.4,2.8,3.8,"#e6b3a6");
+  for(const z of [-3.2,3.2])head.box(5,2.4,z,1.8,1.2,1.8,mark);
+  for(const z of [-1.7,1.7])head.box(6,4,z,.9,2,.9,"#efe8d8");
+  leg.box(0,-5.4,0,2,5.4,2,coat);
+  leg.box(0,-5.4,0,2.1,1.2,2.1,"#2f2b28");
+  return {body:body.geometry(),head:head.geometry(),leg:leg.geometry()};
+}
+
+function wanderCow(cow){
+  const [x0,z0,x1,z1]=HERD_AREA;
+  let x=clamp(cow.x+(Math.random()<.5?-1:1)*(50+Math.random()*170),x0,x1);
+  if(Math.abs(x-cow.x)<40)x=clamp(cow.x*2-x+(cow.x<(x0+x1)/2?90:-90),x0,x1);
+  Object.assign(cow,{walk:true,tx:x,tz:z0+Math.random()*(z1-z0),timer:26});
+}
+
+function makeHerd(group,cows){
+  const parts=[true,false].map(white=>{
+    const geo=cowParts(white),count=cows.filter(c=>c.white===white).length;
+    const make=(g,n)=>{
+      const m=new THREE.InstancedMesh(g,GFX.solid,Math.max(1,n));
+      m.count=n;
+      m.castShadow=true;
+      m.frustumCulled=false;
+      group.add(m);
+      return m;
+    };
+    return {body:make(geo.body,count),head:make(geo.head,count),leg:make(geo.leg,count*4),used:0};
+  });
+  const list=cows.map((c,i)=>{
+    const part=parts[c.white?0:1];
+    const cow={x:c.x,z:c.z,a:i%2?c.a+Math.PI:c.a,part,slot:part.used++,walk:false,timer:Math.random()*5,speed:10+Math.random()*5,stride:Math.random()*6,pitch:-1.25,phase:Math.random()*6,tx:c.x,tz:c.z};
+    if(i%3)wanderCow(cow);
+    cow.pitch=cow.walk?.12:-1.25;
+    return cow;
+  });
+  return {list,parts,clock:0,base:new THREE.Matrix4(),local:new THREE.Matrix4(),world:new THREE.Matrix4()};
+}
+
+function updateCows(time){
+  const herd=LAKE_VIEW.herd,dt=clamp(time-herd.clock,0,.1),list=herd.list;
+  const [x0,z0,x1,z1]=HERD_AREA,{base,local,world}=herd;
+  herd.clock=time;
+  for(const cow of list){
+    cow.timer-=dt;
+    if(!cow.walk){
+      if(cow.timer<=0)wanderCow(cow);
+      continue;
+    }
+    const dx=cow.tx-cow.x,dz=cow.tz-cow.z;
+    if(Math.hypot(dx,dz)<6||cow.timer<=0){
+      cow.walk=false;
+      cow.timer=3+Math.random()*5;
+      continue;
+    }
+    let turn=Math.atan2(dz,dx)-cow.a;
+    turn=Math.atan2(Math.sin(turn),Math.cos(turn));
+    cow.a+=clamp(turn,-dt*2.2,dt*2.2);
+    const pace=cow.speed*Math.max(0,Math.cos(turn));
+    cow.x+=Math.cos(cow.a)*pace*dt;
+    cow.z+=Math.sin(cow.a)*pace*dt;
+    cow.stride+=dt*cow.speed*.5;
+  }
+  for(let i=0;i<list.length;i++)for(let j=i+1;j<list.length;j++){
+    const a=list[i],b=list[j],dx=b.x-a.x,dz=b.z-a.z,d=Math.hypot(dx,dz);
+    if(d>=22||d<.01)continue;
+    const push=(22-d)*Math.min(.5,dt*3)/d;
+    a.x-=dx*push;a.z-=dz*push;
+    b.x+=dx*push;b.z+=dz*push;
+  }
+  for(const cow of list){
+    cow.x=clamp(cow.x,x0,x1);
+    cow.z=clamp(cow.z,z0,z1);
+    cow.pitch+=((cow.walk?.12:-1.25)-cow.pitch)*Math.min(1,dt*3);
+    const {part,slot}=cow,bob=cow.walk?Math.abs(Math.cos(cow.stride))*.4:0;
+    base.makeRotationY(-cow.a).setPosition(cow.x,bob,cow.z);
+    part.body.setMatrixAt(slot,base);
+    local.makeRotationZ(cow.pitch+(cow.walk?0:Math.sin(time*5+cow.phase)*.05)).setPosition(6.5,11,0);
+    part.head.setMatrixAt(slot,world.multiplyMatrices(base,local));
+    const swing=cow.walk?Math.sin(cow.stride)*.5:0;
+    let k=slot*4;
+    for(const lx of [-5,5])for(const lz of [-2.8,2.8]){
+      local.makeRotationZ(lx*lz>0?swing:-swing).setPosition(lx,5.4,lz);
+      part.leg.setMatrixAt(k++,world.multiplyMatrices(base,local));
+    }
+  }
+  for(const part of herd.parts)for(const mesh of [part.body,part.head,part.leg])mesh.instanceMatrix.needsUpdate=true;
+}
+
+function floresStation(){
+  const s=layer.solid,mark=seed,flowers=["#e0556a","#f2c43d","#ffffff","#c46fd0","#f08a3c"];
+  s.box(660,0,295,440,4,66,"#ab9f8b",0,"#cdc4b0");
+  layer.paint.rect(443,264,877,265.6,4.2,"#e4bb2c");
+  layer.paint.rect(443,324.4,877,326,4.2,"#e4bb2c");
+  for(const cx of [600,730]){
+    for(const dx of [-38,38])for(const dz of [-11,11])s.box(cx+dx,4,295+dz,1.8,18,1.8,"#2e4a3f");
+    s.box(cx,22,295,90,2.2,32,"#a8506a");
+    s.box(cx,24.2,295,90,1.6,8,"#8d4058");
+    for(let x=cx-39;x<=cx+39;x+=11.1)for(const dz of [-16.4,16.4])s.box(x,19.6,295+dz,6,2.6,.8,"#efe6d0");
+  }
+  for(const x of [600,730,828]){
+    s.box(x,4,295,14,3,5,"#7a5538");
+    s.box(x,7,292.6,14,4,1.2,"#7a5538");
+  }
+  for(const x of [524,665,800,856]){
+    s.box(x,4,295,22,3,8,"#8a5b48");
+    for(let i=0;i<7;i++)s.box(x-9+i*3,7,295+(i%2?1.6:-1.6),2.6,2.4+i*5%4*.4,2.6,flowers[(i+x)%5]);
+  }
+  for(const x of [506,665,842,872])CITY.lamps.push([x,308]);
+  s.rect(438,176,768,234,.3,"#b6ab97");
+  s.box(690,0,204,116,26,38,"#f1dfc4");
+  s.box(690,0,204,119,5,41,"#7d4a6c");
+  s.gable(690,26,204,126,50,17,"#a8506a","#f1dfc4");
+  windowsOn(690,204,116,38,8,1,18,{frame:"#7d4a6c",gap:19,ww:8,wh:11});
+  wallQuad(s,faces(690,204,116,38)[0],0,0,11,16,"#5d3a2a",.9);
+  s.box(690,22.8,229.8,84,9,1,"#e9dfc8");
+  signQuad(layer.signs,30,690,27.3,230.4,80,7.4,0,1);
+  for(let i=0;i<24;i++){
+    const x=636+i*4.7;
+    if(Math.abs(x-690)>9)s.box(x,0,227,3,2.4+i*7%5*.3,3,flowers[i%5]);
+  }
+  s.box(450,28,248,16,2.2,80,"#7a5c52",0,"#a08a7c");
+  for(const dx of [-7.6,7.6])s.box(450+dx,30.2,248,.9,5,80,"#7d4a6c");
+  for(const z of [214,282])for(const dx of [-6,6])s.box(450+dx,0,z,2.2,28,2.2,"#5a4038");
+  for(let i=0;i<9;i++){
+    s.box(460.5+i*5,0,214,5.1,30.2-(i+1)*3,13,"#a08a7c");
+    s.box(460.5+i*5,4,282,5.1,26.2-(i+1)*2.6,13,"#a08a7c");
+  }
+  crowdAt("flores","nm1",520,860,316,323,9);
+  crowdAt("flores","ns2",520,860,267,274,9);
+  keep(432,176,884,334);
+  seed=mark;
+}
+
 function lakeCountry(group){
   const s=layer.solid;
   const field=(x0,z0,x1,z1,soil,crop,h)=>{
@@ -458,15 +604,15 @@ function lakeCountry(group){
   fence(1462,478,1710,478,"#d8cfbc");
   fence(1462,2036,2390,2036,"#d8cfbc");
   fence(1462,2186,2390,2186,"#d8cfbc");
+  fence(1462,2036,1462,2186,"#d8cfbc");
+  fence(2380,2036,2380,2186,"#d8cfbc");
+  const herd=[];
   for(let i=0;i<16;i++){
     const x=sr(1490,2360),z=sr(2055,2170),a=sr(-.6,.6);
     if(onStreet(x,z,8)||nearRail(x,z,32))continue;
-    const c=Math.cos(a),n=Math.sin(a),body=srand()<.65?"#f2efe8":"#8a5a38";
-    for(const [u,v] of [[-5,-3],[-5,3],[5,-3],[5,3]])s.box(x+u*c-v*n,0,z+u*n+v*c,1.8,5,1.8,body,a);
-    s.box(x,5,z,15,8,8,body,a);
-    s.box(x+c*9,9,z+n*9,6,6,5,body,a);
-    s.box(x-c*3,13.1,z-n*3,6,.3,6,"#2f2b28",a);
+    herd.push({x,z,a,white:srand()<.65});
   }
+  LAKE_VIEW.herd=makeHerd(group,herd);
   keep(1455,2030,2395,2192);
   const pier=(x,z,len)=>{
     s.box(x,-.6,z-len/2,16,2.4,len,"#8a6a45");
@@ -600,6 +746,7 @@ function buildLakeScenery(group){
   lakeBridges();
   buildStreets();
   lakeStation();
+  floresStation();
   lakeServices();
   lakeWorkshop();
   lakeQuarry(group);
@@ -632,6 +779,7 @@ function updateScenery(time){
   updateQuarry(time);
   updateHauler(time);
   updateShopFloor(time);
+  updateCows(time);
 }
 
 function walkTo(w,x,z,dt){

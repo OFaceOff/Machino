@@ -5,7 +5,7 @@ let LANG="pt";
 const portalName=k=>PORTALS[k].name;
 const feminine=id=>/^(Plataforma|Ponte|Linha)/.test(E[id].name);
 const stationTitle=st=>st==="central"?"Central":STATIONS[st].name;
-const EN_TRACKS=[["Desvio Oeste","West Siding"],["Desvio Leste","East Siding"],["Desvio da Pedreira","Quarry Siding"],["Desvio da Estação","Station Siding"],["Desvio das Flores","Flower Siding"],["Desvio Sul","South Siding"],["Linha Norte","North Line"],["Linha Sul","South Line"],["Viaduto Norte","North Viaduct"],["Plataforma","Platform"],["Pátio","Yard"],["Ponte","Bridge"],["Carregamento","Loading Track"],["Linha Leste","East Line"],["Estacionamento","Wagon Yard"]];
+const EN_TRACKS=[["Desvio Oeste","West Siding"],["Desvio Leste","East Siding"],["Desvio da Pedreira","Quarry Siding"],["Desvio da Estação","Station Siding"],["Plataforma das Flores","Flores Platform"],["Desvio Sul","South Siding"],["Linha Sul","South Line"],["Viaduto Norte","North Viaduct"],["Plataforma","Platform"],["Pátio","Yard"],["Ponte","Bridge"],["Carregamento","Loading Track"],["Linha Leste","East Line"],["Estacionamento","Wagon Yard"]];
 const trackName=id=>{
   const name=E[id].name;
   return LANG==="en"?EN_TRACKS.reduce((text,[pt,en])=>text.replace(pt,en),name):name;
@@ -41,6 +41,7 @@ const TEXT={
     tagShop:"oficina",
     placeLake:"Lagoa da Pedra",
     placeStation:"Estação",
+    placeFlores:"Estação das Flores",
     placeQuarry:"Pedreira",
     placeShop:"Oficina",
     placeWagons:"Estacionamento de vagões",
@@ -219,7 +220,7 @@ const TEXT={
     helpItems:()=>[
       ["Sinais","clique na luz vermelha para liberar o trem. Ela volta a fechar quando ele passa. Se a via estiver ocupada ou reservada, ele não abre e o aviso no rodapé diz o motivo. Trens que chegam esperam fora do mapa até você abrir o sinal de entrada."],
       ["Desvios (AMV)","clique no número para escolher o caminho. O traço laranja mostra para onde está virado. Trem que chega por um desvio virado contra ele ajusta o AMV sozinho."],
-      MAP.id==="lagoa"?["Paradas","o trem diesel de passageiros para na Estação Lagoa da Pedra. Os trens de brita carregam na pedreira. Alguns cargueiros vão para a oficina: deixam os vagões no estacionamento, a locomotiva faz o reparo, volta, engata e segue viagem."]:["Paradas","passageiros param na Central do Vale; quem vem de Alto Verde ou vai para lá também para na Estação Jardim. Alguns cargueiros levam containers: o guindaste descarrega no pátio e eles voltam. Caminhões entram pelo portão de cargas e levam os containers embora. Expressos passam direto."],
+      MAP.id==="lagoa"?["Paradas","o trem diesel de passageiros para na Estação Lagoa da Pedra; quem vem de Serra do Mel ou vai para lá para na Estação das Flores. Os trens de brita carregam na pedreira. Alguns cargueiros vão para a oficina: deixam os vagões no estacionamento, a locomotiva faz o reparo, volta, engata e segue viagem."]:["Paradas","passageiros param na Central do Vale; quem vem de Alto Verde ou vai para lá também para na Estação Jardim. Alguns cargueiros levam containers: o guindaste descarrega no pátio e eles voltam. Caminhões entram pelo portão de cargas e levam os containers embora. Expressos passam direto."],
       ["Passagens de nível","as cancelas fecham sozinhas e o trem espera até a rua ficar livre. Trem parado em cima da rua gera reclamação."],
       ["Frequência","escolha quantos trens aparecem, ao começar a partida ou a qualquer momento pelo botão Frequência."],
       ["Manutenção","de vez em quando um trem de reparos fecha uma via para os funcionários consertarem. Ele anda sozinho; enquanto a via estiver em vermelho, mande os outros trens por outra."],
@@ -232,7 +233,7 @@ const TEXT={
   },
   en:{
     type:k=>({px:"Passenger",ex:"Express",cg:"Freight",mt:"Maintenance",bb:"Commemorative",dp:"Diesel passenger",st:"Crushed stone",ore:"Iron ore",tk:"Tank cars",lg:"Logs",bx:"Boxcars"})[k],
-    job:j=>j.k==="work"?"do maintenance on "+trackName(j.edge):j.k==="terminal"?"unload at the yard":j.k==="load"?"load stone at the quarry":j.k==="shop"?"get repairs at the workshop":"stop at "+(j.st==="central"?"Central":j.st==="jardim"?"Jardim Station":"Lagoa da Pedra Station"),
+    job:j=>j.k==="work"?"do maintenance on "+trackName(j.edge):j.k==="terminal"?"unload at the yard":j.k==="load"?"load stone at the quarry":j.k==="shop"?"get repairs at the workshop":"stop at "+(j.st==="central"?"Central":j.st==="jardim"?"Jardim Station":j.st==="flores"?"Flores Station":"Lagoa da Pedra Station"),
     head:to=>"head to "+portalName(to),
 
     autoSwitch:(id,n)=>`${id} set switch ${n} to get through.`,
@@ -257,6 +258,7 @@ const TEXT={
     tagShop:"workshop",
     placeLake:"Lagoa da Pedra",
     placeStation:"Station",
+    placeFlores:"Flores Station",
     placeQuarry:"Quarry",
     placeShop:"Workshop",
     placeWagons:"Wagon yard",
@@ -435,7 +437,7 @@ const TEXT={
     helpItems:()=>[
       ["Signals","click the red light to let the train go. It closes again once the train passes. If the track is occupied or reserved, it does not open and the message at the bottom says why. Arriving trains wait outside the map until you open the entry signal."],
       ["Switches","click the number to choose the path. The orange line shows which way it is set. A train reaching a switch set against it flips it by itself."],
-      MAP.id==="lagoa"?["Stops","the diesel passenger train stops at Lagoa da Pedra Station. Stone trains load at the quarry. Some freight trains go to the workshop: they leave their wagons in the wagon yard, the locomotive gets repaired, comes back, couples up and moves on."]:["Stops","passenger trains stop at Central do Vale; those from or to Alto Verde also stop at Jardim Station. Some freight trains carry containers: the crane unloads them at the yard and they go back. Trucks come in through the cargo gate and take the containers away. Express trains run straight through."],
+      MAP.id==="lagoa"?["Stops","the diesel passenger train stops at Lagoa da Pedra Station; those from or to Serra do Mel stop at Flores Station. Stone trains load at the quarry. Some freight trains go to the workshop: they leave their wagons in the wagon yard, the locomotive gets repaired, comes back, couples up and moves on."]:["Stops","passenger trains stop at Central do Vale; those from or to Alto Verde also stop at Jardim Station. Some freight trains carry containers: the crane unloads them at the yard and they go back. Trucks come in through the cargo gate and take the containers away. Express trains run straight through."],
       ["Level crossings","the gates close by themselves and the train waits until the road is clear. A train stopped across a road draws complaints."],
       ["Frequency","choose how many trains show up, when you start a game or at any time with the Frequency button."],
       ["Maintenance","now and then a maintenance train closes a track so the crew can repair it. It drives itself; while the track is marked red, send the other trains another way."],

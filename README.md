@@ -44,10 +44,11 @@ Escolha em **Nova partida > Mapa**. Trocar de mapa com uma partida em andamento 
 
 Na Lagoa da Pedra:
 
-- **Passageiros:** só o trem a diesel, que para na Estação Lagoa da Pedra.
+- **Passageiros:** só o trem a diesel. Ele para na Estação Lagoa da Pedra; quem vem de Serra do Mel ou vai para lá para na Estação das Flores, na bifurcação das duas linhas.
 - **Pedreira:** o trem de brita para na via de carregamento e o pórtico enche os vagões. A escavadeira carrega um caminhão, que sai cheio pela rua e volta vazio.
 - **Oficina:** alguns cargueiros deixam os vagões no estacionamento, a locomotiva vai sozinha para o reparo, sobe no elevador, volta, engata e segue viagem.
 - **Outras cargas:** minério, tanques, madeira e vagões fechados, além do trem comemorativo 2027.
+- **Campo:** as vacas andam e pastam no pasto da parte de baixo do mapa.
 
 As regras abaixo sobre Central do Vale, Estação Jardim, contêineres, caminhões e trens urbanos valem só para o mapa Central do Vale.
 
